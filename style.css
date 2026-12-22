@@ -25,7 +25,7 @@ h1 { font-size:23px; line-height:1.3; text-wrap:balance; }
 #tally { font-family:inherit; font-weight:700; font-variant-numeric:tabular-nums; margin-right:6px; white-space:nowrap; }
 
 main { flex:1; min-height:0; display:flex; }
-#stage { position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; user-select:none; -webkit-user-select:none; }
+#stage { touch-action:none; position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; user-select:none; -webkit-user-select:none; }
 #c { position:absolute; inset:0; width:100%; height:100%; display:block; }
 #load { position:absolute; inset:0; display:grid; place-items:center; padding:20px; text-align:center; background:var(--bg); }
 .spot { position:absolute; min-height:0; padding:0; background:none; border:3px solid transparent; border-radius:8px; }
@@ -103,6 +103,7 @@ dialog footer { display:flex; justify-content:flex-end; gap:10px; padding:12px 2
 .law .note { margin-top:20px; } .law a { color:#7db7ff; }
 
 #full { position:absolute; z-index:1; top:10px; right:max(10px,env(safe-area-inset-right)); background:#1b2023d9; }
+#unzoom { position:absolute; z-index:1; top:64px; right:max(10px,env(safe-area-inset-right)); background:#1b2023d9; color:var(--amber); }
 #fullhelp { width:min(400px,calc(100% - 24px)); }
 #fullhelp .scroll { padding:20px 24px; } #fullhelp h2 { font-size:20px; } #fullhelp ol { margin:10px 0 0; padding-left:1.4em; }
 

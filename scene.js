@@ -248,11 +248,15 @@ async function loadScene(canvas, showBottles, drums) {
 
   // shot = [左, 下, 右, 上]：一定要拍到的範圍（畫面上的左右，公尺），依畫面比例向外補滿
   let view, D, eX, cx, cy, W, H;
-  function aim(name, shot) {
+  // zoom = 放大倍率與偏移（s 倍，x、y 是佔原畫面的比例，y 向上）
+  function aim(name, shot, zoom) {
     view = VIEWS[name]; D = (view.plane - view.eye[2]) * view.dir; eX = view.eye[0] * view.dir;
     const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
     cx = (shot[0] + shot[2]) / 2; cy = (shot[1] + shot[3]) / 2;
     H = Math.max(shot[3] - shot[1], (shot[2] - shot[0]) / aspect); W = H * aspect;
+    // 最多放大到畫面短邊只剩 15 公分，標籤剛好佔滿
+    zoom.max = Math.min(W, H) / 0.15;
+    cx += zoom.x * W; cy += zoom.y * H; W /= zoom.s; H /= zoom.s;
   }
   // 世界座標 → 畫面百分比
   const project = (x, y, z) => {

@@ -99,7 +99,7 @@ function update() {
   const t = target();
   $("goal-title").textContent = step === 0 ? "點選牆上的 SDS 安全資料表架" : t ? `點選所有的${t.name}（${t.look}）` : "訓練完成";
   $("goal-text").textContent = step === 0 ? `先看完 ${CHEMS.length} 份安全資料表和法規，再開始清點。`
-    : t ? "置物架和鐵桶區都要看。每個點一下，點錯再點一次取消，全部點完按「數好了」。" : "";
+    : t ? "置物架和鐵桶區都要找，點錯再點一次取消。雙指或滾輪可放大看標籤。" : "";
   $("tools").hidden = $("views").hidden = !t;
   $("tally").textContent = `已點 ${picked.length} 個`;
   for (const b of $("views").children) b.setAttribute("aria-pressed", b.dataset.view === view);
@@ -237,7 +237,7 @@ function submitJudge() {
   if (judged) {
     if (n < 2) return showPart(n + 1);
     $("judge").close();
-    picked = []; hinted = []; step++;
+    picked = []; hinted = []; step++; resetZoom();
     // 下一種沒有瓶裝就直接切到鐵桶區
     if (target()) view = itemsOf(target())[0].view;
     update();
@@ -314,10 +314,11 @@ function nextDoc() {
   const unread = DOCS.find(d => !read.has(d.id));
   if (unread) return openDoc(unread.id);
   $("doc").close();
-  if (step === 0) { step = 1; update(); }
+  if (step === 0) { step = 1; resetZoom(); update(); }
 }
 
 function start() {
+  resetZoom();
   step = 0; view = "rack"; picked = []; hinted = []; answers = {}; read = new Set();
   $("result").close();
   say("");
@@ -333,6 +334,7 @@ $("confirm").onclick = confirmCount;
 $("hint").onclick = () => {
   const left = itemsOf(target()).filter(x => !picked.includes(x.name));
   hinted = left.map(x => x.name);
+  resetZoom(); // 箭頭才不會落在畫面外
   // 這個畫面已經點完，就切到還有漏的那一邊
   if (left.length && !left.some(x => x.view === view)) view = left[0].view;
   update();
@@ -344,16 +346,75 @@ $("judge-ok").onclick = submitJudge;
 $("restart").onclick = start;
 for (const id of ["judge", "result"]) $(id).addEventListener("cancel", e => e.preventDefault());
 
+// ---- 放大看標籤：雙指縮放、單指拖動；電腦用滾輪和滑鼠拖動
+const stage = $("stage"), zoom = { s: 1, x: 0, y: 0, max: 1 }, fingers = new Map();
+let dragged = false, startAt;
+function setZoom(s, x, y) {
+  zoom.s = Math.min(Math.max(s, 1), zoom.max);
+  const edge = (1 - 1 / zoom.s) / 2; // 不拖出原本的畫面範圍
+  zoom.x = Math.min(Math.max(x, -edge), edge);
+  zoom.y = Math.min(Math.max(y, -edge), edge);
+  $("unzoom").hidden = zoom.s < 1.01;
+}
+const resetZoom = () => setZoom(1, 0, 0);
+// 螢幕座標 → 畫面比例，中心是 0，y 向上
+const at = (x, y) => { const r = stage.getBoundingClientRect(); return [(x - r.left) / r.width - 0.5, 0.5 - (y - r.top) / r.height]; };
+// 從 from 移到 to 並縮放 k 倍，手指下的東西跟著手指
+function moveZoom(from, to, k) {
+  const s = Math.min(Math.max(zoom.s * k, 1), zoom.max);
+  setZoom(s, zoom.x + from[0] / zoom.s - to[0] / s, zoom.y + from[1] / zoom.s - to[1] / s);
+}
+const spread = () => {
+  const p = [...fingers.values()], [a, b = a] = p;
+  return { mid: at((a.x + b.x) / 2, (a.y + b.y) / 2), gap: Math.hypot(a.x - b.x, a.y - b.y) };
+};
+// 整個網頁已被瀏覽器放大時（例如在文件裡放大過），把手勢還給瀏覽器才縮得回來
+const pageZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+window.visualViewport?.addEventListener("resize", () => { stage.style.touchAction = pageZoomed() ? "auto" : ""; });
+
+stage.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (e.isPrimary) { fingers.clear(); dragged = false; startAt = [e.clientX, e.clientY]; }
+  if (pageZoomed() || fingers.size > 1) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) dragged = true;
+});
+window.addEventListener("pointermove", e => {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  // 手指微微滑動仍算點選
+  if (!dragged) {
+    if (Math.hypot(e.clientX - startAt[0], e.clientY - startAt[1]) < 8) return;
+    dragged = true;
+  }
+  const before = spread();
+  f.x = e.clientX; f.y = e.clientY;
+  const after = spread();
+  moveZoom(before.mid, after.mid, before.gap > 10 ? after.gap / before.gap : 1);
+});
+for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, e => {
+  // 等 click 事件過了才解除，拖動結束才不會誤點到瓶子
+  if (fingers.delete(e.pointerId) && !fingers.size) setTimeout(() => { if (!fingers.size) dragged = false; }, 50);
+});
+stage.addEventListener("click", e => { if (dragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+stage.addEventListener("dragstart", e => e.preventDefault());
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const p = at(e.clientX, e.clientY);
+  moveZoom(p, p, Math.exp(-Math.max(-100, Math.min(100, e.deltaY * (e.deltaMode ? 33 : 1))) / 400));
+}, { passive: false });
+$("unzoom").onclick = resetZoom;
+
 // ---- 畫面：看文件時拍整面牆，清點時自動拉近；切換置物架和鐵桶區時直接換畫面
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let shot = SHOTS.room.slice(), shownView = "rack", last = 0;
 function loop(now) {
   const goal = step === 0 ? SHOTS.room : SHOTS[view];
-  if (view !== shownView) { shownView = view; shot = goal.slice(); }
+  if (view !== shownView) { shownView = view; resetZoom(); shot = goal.slice(); }
   const k = calm.matches ? 1 : 1 - Math.exp(-(now - last) / 160);
   last = now;
   shot = shot.map((v, i) => Math.abs(goal[i] - v) < 0.001 ? goal[i] : v + (goal[i] - v) * k);
-  scene.aim(view, shot);
+  scene.aim(view, shot, zoom);
   const glow = calm.matches || Math.sin(now / 220) > -0.3 ? 1 : 0;
   scene.render(name => (name === "SDS_Holder" ? step === 0 : hinted.includes(name)) ? glow : 0, [1, 0.72, 0.1]);
   for (const name in spots) {

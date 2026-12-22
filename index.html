@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
@@ -30,6 +30,7 @@
     <div id="spots" role="group" aria-label="化學品儲藏室" hidden></div>
     <div id="views" role="group" aria-label="切換畫面" hidden><button type="button" data-view="rack">置物架</button><button type="button" data-view="drums">鐵桶區</button></div>
     <button id="full" type="button" hidden>全螢幕</button>
+    <button id="unzoom" type="button" hidden>縮回原本大小</button>
     <p id="load">載入場景中…</p>
     <p id="message" role="status"></p>
   </div>
@@ -71,9 +72,9 @@
 </dialog>
 
 <!-- 更新檔案時把 v 加 1，手機才不會拿到舊快取 -->
-<script src="scene.js?v=4"></script>
-<script src="law.js?v=4"></script>
-<script src="game.js?v=4"></script>
-<script src="fullscreen.js?v=4"></script>
+<script src="scene.js?v=5"></script>
+<script src="law.js?v=5"></script>
+<script src="game.js?v=5"></script>
+<script src="fullscreen.js?v=5"></script>
 </body>
 </html>
