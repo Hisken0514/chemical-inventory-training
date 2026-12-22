@@ -375,7 +375,7 @@ window.visualViewport?.addEventListener("resize", () => { stage.style.touchActio
 stage.addEventListener("pointerdown", e => {
   if (e.pointerType === "mouse" && e.button !== 0) return;
   if (e.isPrimary) { fingers.clear(); dragged = false; startAt = [e.clientX, e.clientY]; startTime = e.timeStamp; }
-  if (turning || pageZoomed() || fingers.size > 1) return;
+  if (pageZoomed() || fingers.size > 1) return;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (fingers.size === 2) dragged = true;
 });
@@ -407,37 +407,25 @@ stage.addEventListener("touchend", e => {
 stage.addEventListener("dragstart", e => e.preventDefault());
 stage.addEventListener("wheel", e => {
   e.preventDefault();
-  if (turning) return;
   const p = at(e.clientX, e.clientY);
   moveZoom(p, p, Math.exp(-Math.max(-100, Math.min(100, e.deltaY * (e.deltaMode ? 33 : 1))) / 400));
 }, { passive: false });
 $("unzoom").onclick = resetZoom;
 
-// ---- 畫面：看文件時拍整面牆，清點時自動拉近；切換置物架和鐵桶區時像轉身一樣慢慢過去
+// ---- 畫面：看文件時拍整面牆，清點時自動拉近；切換置物架和鐵桶區時直接換畫面
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const TURN_MS = 1800; // 轉身要幾毫秒
-let shot = SHOTS.room.slice(), shownView = "rack", last = 0, shown, turning;
+let shot = SHOTS.room.slice(), shownView = "rack", last = 0;
 function loop(now) {
   const goal = step === 0 ? SHOTS.room : SHOTS[view];
-  if (view !== shownView) {
-    // 轉到一半又切回來，就從現在的角度轉回去
-    if (turning) turning = { from: turning.to, to: turning.from, start: now - TURN_MS + Math.min(now - turning.start, TURN_MS) };
-    else turning = { from: [shownView, shot, shown], to: [view, goal.slice(), { s: 1, x: 0, y: 0 }], start: now };
-    shownView = view;
-    resetZoom(); fingers.clear();
-  }
-  const t = turning && !calm.matches ? (now - turning.start) / TURN_MS : 1;
-  if (turning && t >= 1) { turning = null; shot = goal.slice(); }
-  $("spots").classList.toggle("turning", !!turning);
+  if (view !== shownView) { shownView = view; resetZoom(); shot = goal.slice(); }
   const k = calm.matches ? 1 : 1 - Math.exp(-(now - last) / 160);
   last = now;
   shot = shot.map((v, i) => Math.abs(goal[i] - v) < 0.001 ? goal[i] : v + (goal[i] - v) * k);
-  if (turning) scene.turn(turning.from, turning.to, t * t * (3 - 2 * t));
-  else { scene.aim(view, shot, zoom); shown = { ...zoom }; }
+  scene.aim(view, shot, zoom);
   const glow = calm.matches || Math.sin(now / 220) > -0.3 ? 1 : 0;
   scene.render(name => (name === "SDS_Holder" ? step === 0 : hinted.includes(name)) ? glow : 0, [1, 0.72, 0.1]);
   for (const name in spots) {
-    if (spots[name].hidden || turning) continue;
+    if (spots[name].hidden) continue;
     const r = scene.rect(name);
     for (const p in r) spots[name].style[p] = r[p].toFixed(3) + "%";
   }
