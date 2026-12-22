@@ -70,7 +70,7 @@ void main(){
   col += lin(min(uEmis, vec3(1.0))) * lin(tex) * max(max(uEmis.r, uEmis.g), 0.0);
   col = mix(col, col / (1.0 + max(col - 0.8, 0.0)), 0.9);
   vec3 outc = pow(col, vec3(1.0/2.2));
-  if (uHl > 0.5) outc = mix(outc, uHlColor, (uHl > 1.5 ? 0.45 : 0.18) + 0.55 * pow(1.0 - abs(dot(N, V)), 2.0));
+  if (uHl > 0.5) outc = mix(outc, uHlColor, 0.18 + 0.55 * pow(1.0 - abs(dot(N, V)), 2.0));
   o = vec4(outc, 1.0);
 }`;
 const SVS = COMMON + `
@@ -78,13 +78,15 @@ layout(location=0) in vec3 aPos; uniform mat4 uVP, uModel;
 void main(){ gl_Position = uVP * uModel * vec4(aPos, 1.0); }`;
 const SFS = COMMON + `void main(){}`;
 
-// 鏡頭位置（公尺）。只換取景範圍，不移動也不轉動
-const EYE = [1.0, 1.45, -2.2], PLANE = 2.1;
-// 會擋住鏡頭或 SDS 架的物件不畫
-const HIDDEN = ["IBC_Bund_01", "IBC_Tote_01", "IBC_Bund_02", "IBC_Tote_02", "Pallet_Jack",
-  "Spill_Pallet_BlueDrums", "Drum_Plastic_01", "Drum_Plastic_02", "Drum_Plastic_03", "Drum_Plastic_04", "Drum_Plastic_05"];
+// 兩個固定畫面：置物架那面牆，和對面的鐵桶區。eye 是鏡頭位置（公尺），dir 是面向 +z 或 -z，plane 是取景平面
+const VIEWS = {
+  rack: { eye: [1.0, 1.45, -2.2], dir: 1, plane: 2.1 },
+  drums: { eye: [0, 1.45, 2.2], dir: -1, plane: -1.8 },
+};
+// 會擋住鏡頭或 SDS 架的物件不畫；鐵桶和棧板另外排
+const HIDDEN = /^(IBC_|Pallet_Jack|Spill_Pallet_|Drum_|Wood_Pallet_|Office_Chair)/;
 
-async function loadScene(canvas, showBottles, isolate) {
+async function loadScene(canvas, showBottles, drums) {
   const gl = canvas.getContext("webgl2", { antialias: true, powerPreference: "high-performance" });
   if (!gl) throw new Error("這個瀏覽器不支援 WebGL2");
   const get = async (name, type) => {
@@ -108,40 +110,47 @@ async function loadScene(canvas, showBottles, isolate) {
   // 繪製項目 → 物件名稱（順序同 scene.bin 的 part）
   const v = new DataView(scene), u32 = o => v.getUint32(o, true);
   const base = 28 + u32(4) * 44 + u32(8) * 32 + u32(12) * 16;
-  const parts = Array.from({ length: u32(16) }, (_, i) => ({
+  const all = Array.from({ length: u32(16) }, (_, i) => ({
     o: i * STRIDE, name: meta.groups[v.getInt32(base + i * 28, true)]?.name ?? "",
-  })).filter(p => !HIDDEN.includes(p.name) && (!p.name.startsWith("Bottle_") || showBottles.includes(p.name)));
-
-  for (const p of parts) Object.assign(p, { start: draw[p.o], count: draw[p.o + 1], mat: draw[p.o + 2], m: draw.slice(p.o + 4, p.o + 20) });
+  }));
+  for (const p of all) Object.assign(p, { start: draw[p.o], count: draw[p.o + 1], mat: draw[p.o + 2], m: draw.slice(p.o + 4, p.o + 20) });
+  const parts = all.filter(p => !HIDDEN.test(p.name) && (!p.name.startsWith("Bottle_") || showBottles.includes(p.name)));
 
   // SDS 架原本在左側牆，改掛到置物架旁邊並放大，兩站才能在同一個畫面
   const k = 1.6;
   for (const p of parts) if (p.name === "SDS_Holder") p.m.set([-k, 0, 0, 0, 0, k, 0, 0, 0, 0, -k, 0, 2.2, 1.25, 2.5, 1]);
 
-  // 改善後的擺設：過氧化氫移到安全門另一側的專用架，紙箱移走，應變桶讓位到 SDS 架下方
-  const RACK_X = 0.92, NEW_X = -2.12, SHRINK = 0.55;
-  const moveX = (p, scale, from, to) => {
-    const m = p.m.slice();
-    m[0] *= scale; m[4] *= scale; m[8] *= scale; m[12] = (m[12] - from) * scale + to;
-    return { ...p, m };
-  };
-  const improved = parts.flatMap(p => {
-    if (p.name.endsWith("_Carton") || p.name === "Trash_Bin" || p.name === "Office_Chair") return [];
-    if (p.name === "SpillKit_Bin") return [moveX(p, 1, -1.85, 2.35)];
-    if (p.name === "Rack_Shelving") return [p, moveX(p, SHRINK, RACK_X, NEW_X)];
-    if (isolate.includes(p.name)) return [moveX(p, 1, 0.48, NEW_X)];
-    return [p];
+  // 鐵桶區：每兩桶放一個防溢棧板，沿著對面的牆排成一列
+  const place = (p, x, y, z, depth = 1) => ({ ...p, m: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, depth, 0, x, y, z, 1]) });
+  const pallet = all.filter(p => p.name === "Spill_Pallet_SteelDrums"), barrel = all.filter(p => p.name === "Drum_Steel_02");
+  const pallets = Math.ceil(drums.length / 2), DRUM_Z = -2.05;
+  const palletX = i => (i - (pallets - 1) / 2) * -1.4;
+  for (let i = 0; i < pallets; i++) for (const p of pallet) parts.push(place(p, palletX(i), 0, DRUM_Z, 0.52));
+  drums.forEach((d, i) => {
+    for (const p of barrel) {
+      const q = { ...place(p, palletX(i >> 1) + (i % 2 ? -0.31 : 0.31), 0.3, DRUM_Z), name: d.name };
+      const tex = meta.textures[mats[p.mat * 11 + 8]];
+      if (tex?.startsWith("label_")) {
+        // 換成這桶的標籤
+        q.mat = parts.find(b => meta.textures[mats[b.mat * 11 + 8]] === d.label)?.mat ?? all.find(b => meta.textures[mats[b.mat * 11 + 8]] === d.label).mat;
+      } else if (!tex) {
+        // 桶身：沿用鋼桶材質，只換顏色（用材質表後面的空位）
+        q.mat = 200 + i;
+        mats.copyWithin(q.mat * 11, p.mat * 11, p.mat * 11 + 11);
+        mats.set(d.color, q.mat * 11);
+      }
+      parts.push(q);
+    }
   });
-  let list = parts;
 
-  // 物件外框（世界座標），給點選區用
+  // 物件外框（世界座標），給點選區用：[x0, y0, x1, y1, z0, z1]
   const boxes = {};
   for (const { start, count, name, m } of parts) {
-    if (name !== "SDS_Holder" && !name.startsWith("Bottle_")) continue;
-    const b = boxes[name] ??= [Infinity, Infinity, -Infinity, -Infinity, Infinity];
+    if (!/^(SDS_Holder|Bottle_|Drum_)/.test(name)) continue;
+    const b = boxes[name] ??= [Infinity, Infinity, -Infinity, -Infinity, Infinity, -Infinity];
     for (let i = start; i < start + count; i++) {
       const a = inds[i] * 8, [x, y, z] = [0, 1, 2].map(r => m[r] * verts[a] + m[4 + r] * verts[a + 1] + m[8 + r] * verts[a + 2] + m[12 + r]);
-      b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); b[4] = Math.min(b[4], z);
+      b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); b[4] = Math.min(b[4], z); b[5] = Math.max(b[5], z);
     }
   }
 
@@ -203,7 +212,7 @@ async function loadScene(canvas, showBottles, isolate) {
     return { tex, fbo, matrix: f32(w.shadow_matrix(...pos), 16), pos };
   });
 
-  // 只有換擺設時才需要重畫陰影
+  // 物件不會移動，陰影只畫一次
   function drawShadows() {
     gl.useProgram(depth.p);
     gl.viewport(0, 0, SHADOW, SHADOW);
@@ -214,7 +223,7 @@ async function loadScene(canvas, showBottles, isolate) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, s.fbo);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(depth.u("uVP"), false, s.matrix);
-      for (const p of list) {
+      for (const p of parts) {
         if (mats[p.mat * 11 + 5] > 2) continue; // LED 燈罩不投影
         gl.uniformMatrix4fv(depth.u("uModel"), false, p.m);
         gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, p.start * 4);
@@ -229,7 +238,6 @@ async function loadScene(canvas, showBottles, isolate) {
 
   gl.useProgram(main.p);
   gl.uniform1i(main.u("uTex"), 0);
-  gl.uniform3fv(main.u("uEye"), EYE);
   shadows.forEach((s, i) => {
     gl.uniform1i(main.u("uSh" + i), 1 + i);
     gl.uniformMatrix4fv(main.u(`uShM[${i}]`), false, s.matrix);
@@ -238,37 +246,39 @@ async function loadScene(canvas, showBottles, isolate) {
   drawShadows();
   gl.clearColor(0.08, 0.09, 0.1, 1);
 
-  // shot = [左, 下, 右, 上]：牆面上一定要拍到的範圍，依畫面比例向外補滿
-  const D = PLANE - EYE[2];
-  let cx, cy, W, H;
-  function aim(shot) {
+  // shot = [左, 下, 右, 上]：一定要拍到的範圍（畫面上的左右，公尺），依畫面比例向外補滿
+  let view, D, eX, cx, cy, W, H;
+  function aim(name, shot) {
+    view = VIEWS[name]; D = (view.plane - view.eye[2]) * view.dir; eX = view.eye[0] * view.dir;
     const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
     cx = (shot[0] + shot[2]) / 2; cy = (shot[1] + shot[3]) / 2;
     H = Math.max(shot[3] - shot[1], (shot[2] - shot[0]) / aspect); W = H * aspect;
   }
   // 世界座標 → 畫面百分比
   const project = (x, y, z) => {
-    const s = D / (z - EYE[2]);
-    return [50 + ((x - EYE[0]) * s + EYE[0] - cx) / W * 100, 50 - ((y - EYE[1]) * s + EYE[1] - cy) / H * 100];
+    const s = D / ((z - view.eye[2]) * view.dir);
+    return [50 + ((x * view.dir - eX) * s + eX - cx) / W * 100, 50 - ((y - view.eye[1]) * s + view.eye[1] - cy) / H * 100];
   };
   const rect = name => {
-    const [x0, y0, x1, y1, z] = boxes[name], [l, b] = project(x0, y0, z), [r, t] = project(x1, y1, z);
-    return { left: l, top: t, width: r - l, height: b - t };
+    const [x0, y0, x1, y1, z0, z1] = boxes[name], z = view.dir > 0 ? z0 : z1;
+    const [a, b] = project(x0, y0, z), [c, t] = project(x1, y1, z), l = Math.min(a, c);
+    return { left: l, top: t, width: Math.abs(c - a), height: b - t };
   };
 
   function render(glow, color) {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const pw = Math.round(canvas.clientWidth * dpr), ph = Math.round(canvas.clientHeight * dpr);
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
-    const [ex, ey, ez] = EYE, n = 0.1, f = 12, A = (f + n) / (f - n);
-    const m0 = 2 * D / W, m5 = 2 * D / H, m8 = 2 * (ex - cx) / W, m9 = 2 * (ey - cy) / H;
+    const [ex, ey, ez] = view.eye, s = view.dir, n = 0.1, f = 12, A = (f + n) / (f - n);
+    const m0 = 2 * D / W * s, m5 = 2 * D / H, m8 = 2 * (eX - cx) / W * s, m9 = 2 * (ey - cy) / H * s;
+    gl.uniform3fv(main.u("uEye"), view.eye);
     gl.viewport(0, 0, pw, ph);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(main.u("uVP"), false, [m0, 0, 0, 0, 0, m5, 0, 0, m8, m9, A, 1,
-      -ex * m0 - ez * m8, -ey * m5 - ez * m9, -A * ez - 2 * f * n / (f - n), -ez]);
+    gl.uniformMatrix4fv(main.u("uVP"), false, [m0, 0, 0, 0, 0, m5, 0, 0, m8, m9, A * s, s,
+      -ex * m0 - ez * m8, -ey * m5 - ez * m9, -A * s * ez - 2 * f * n / (f - n), -s * ez]);
     gl.uniform3fv(main.u("uHlColor"), color);
     let last = -1;
-    for (const { start, count, mat: id, name, m: model } of list) {
+    for (const { start, count, mat: id, name, m: model } of parts) {
       if (id !== last) {
         last = id;
         const m = mats.subarray(id * 11, id * 11 + 11);
@@ -286,6 +296,5 @@ async function loadScene(canvas, showBottles, isolate) {
     }
   }
   canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); location.reload(); });
-  const setImproved = on => { list = on ? improved : parts; drawShadows(); };
-  return { aim, rect, project, render, setImproved };
+  return { aim, rect, render };
 }

@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header>
@@ -28,18 +28,11 @@
   <div id="stage">
     <canvas id="c" aria-hidden="true"></canvas>
     <div id="spots" role="group" aria-label="化學品儲藏室" hidden></div>
-    <div id="tags" aria-hidden="true"></div>
+    <div id="views" role="group" aria-label="切換畫面" hidden><button type="button" data-view="rack">置物架</button><button type="button" data-view="drums">鐵桶區</button></div>
     <button id="full" type="button" hidden>全螢幕</button>
     <p id="load">載入場景中…</p>
     <p id="message" role="status"></p>
   </div>
-  <aside id="review" aria-labelledby="review-title" hidden>
-    <h2 id="review-title">2 項存放缺失</h2>
-    <div class="switch"><button id="before" type="button">改善前</button><button id="after" type="button">改善後</button></div>
-    <ol id="findings"></ol>
-    <p class="source">架上 7 瓶未達管制量，第 46-2 條還沒有直接適用，這兩項缺失是依安全資料表判定。</p>
-    <div class="row"><button id="lawagain" type="button">看法規</button><button id="again" type="button" class="primary">再練習一次</button></div>
-  </aside>
 </main>
 
 
@@ -49,18 +42,32 @@
   <footer><button id="doc-close" type="button">關閉</button><button id="doc-next" type="button" class="primary"></button></footer>
 </dialog>
 
-<dialog id="result" aria-labelledby="result-title">
-  <div class="scroll" tabindex="-1" autofocus>
-    <h2 id="result-title">清點完成</h2>
-    <section id="verdict"><h3 id="verdict-title"></h3><p id="verdict-text"></p></section>
-    <table><thead><tr><th>類別</th><th>現有量</th><th>管制量</th><th>倍數</th></tr></thead><tbody id="law-rows"></tbody><tfoot id="law-total"></tfoot></table>
-    <div id="mixed"><b>存放方式有缺失</b><ol id="missing"></ol></div>
-    <h3>清點結果</h3>
-    <table><thead><tr><th>化學品</th><th>數量</th><th>容量</th></tr></thead><tbody id="rows"></tbody><tfoot id="total"></tfoot></table>
-    <p class="source">依據「公共危險物品及可燃性高壓氣體製造儲存處理場所設置標準暨安全管理辦法」（113 年 7 月 16 日修正）附表一。只判斷這座架子的儲存量，供教學示範使用。</p>
+<dialog id="judge" class="card" aria-labelledby="judge-title">
+  <div id="judge-scroll" class="scroll">
+    <h2 id="judge-title"></h2>
+    <p id="judge-amount"></p>
+    <p id="judge-parts" class="sub"></p>
+    <h3>它屬於公共危險物品的第幾類？</h3>
+    <div id="q-group" class="choices three" role="group" aria-label="第幾類"></div>
+    <h3>有沒有超過這一種的管制量？</h3>
+    <div id="q-over" class="choices" role="group" aria-label="有沒有超過管制量"></div>
+    <div id="feedback" role="status" hidden></div>
   </div>
-  <footer><button id="readlaw" type="button">看法規</button><button id="restart" type="button" class="primary">再練習一次</button><button id="toreview" type="button" class="primary">看缺失與改善</button></footer>
+  <p id="judge-note" role="alert"></p>
+  <footer><button id="judge-sds" type="button">看 SDS</button><button id="judge-law" type="button">看法規</button><button id="judge-ok" type="button" class="primary"></button></footer>
 </dialog>
+
+<dialog id="result" class="card" aria-labelledby="score">
+  <div id="result-scroll" class="scroll" tabindex="-1" autofocus>
+    <h2 id="score"></h2>
+    <p class="sub">✓ 是你答對的，✗ 是你答錯的，表格裡都是正確答案。</p>
+    <div class="wide"><table><thead><tr><th>化學品</th><th>類別</th><th>現有量</th><th>管制量</th><th>判定</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p id="total"></p>
+    <p class="source">依據「公共危險物品及可燃性高壓氣體製造儲存處理場所設置標準暨安全管理辦法」（113 年 7 月 16 日修正）附表一，供教學示範使用。</p>
+  </div>
+  <footer><button id="readlaw" type="button">看法規</button><button id="restart" type="button" class="primary">再練習一次</button></footer>
+</dialog>
+
 
 <dialog id="fullhelp" aria-labelledby="fulltitle">
   <div class="scroll"><h2 id="fulltitle">這個瀏覽器不能直接全螢幕</h2><ol id="fullsteps"></ol></div>
@@ -68,9 +75,9 @@
 </dialog>
 
 <!-- 更新檔案時把 v 加 1，手機才不會拿到舊快取 -->
-<script src="scene.js?v=2"></script>
-<script src="law.js?v=2"></script>
-<script src="game.js?v=2"></script>
-<script src="fullscreen.js?v=2"></script>
+<script src="scene.js?v=3"></script>
+<script src="law.js?v=3"></script>
+<script src="game.js?v=3"></script>
+<script src="fullscreen.js?v=3"></script>
 </body>
 </html>

@@ -1,65 +1,74 @@
 "use strict";
 // ===== 想改內容改這裡 =====
-const LITERS = 4;
-// 清點順序；bottles 是場景裡要顯示的瓶子，沒列到的不會出現。
-// 可用編號：過氧化氫 01–04、乙醇 05–08（下層），異丙醇 17–24（上層），都是前排由左到右
-const CHEMS = [
-  { id: "ipa", name: "異丙醇", law: "alcohol", look: "白色瓶", bottles: ["Bottle_18", "Bottle_20", "Bottle_23"] },
-  { id: "h2o2", name: "過氧化氫", law: "class6", look: "黃色瓶", bottles: ["Bottle_01", "Bottle_03"] },
-  { id: "ethanol", name: "乙醇", law: "alcohol", look: "藍色瓶", bottles: ["Bottle_06", "Bottle_08"] },
-];
+const BOTTLE = 4, DRUM = 200; // 每瓶、每桶的公升數
 // 法定管制量：公共危險物品及可燃性高壓氣體製造儲存處理場所設置標準暨安全管理辦法（113.07.16 修正）附表一
 const LAW = {
-  alcohol: { group: 4, name: "第四類 酒精類", limit: 400, unit: "L" },
-  class6: { group: 6, name: "第六類 氧化性液體", limit: 300, unit: "kg" },
+  alcohol: { group: 4, name: "酒精類", limit: 400, unit: "L" },
+  petro1w: { group: 4, name: "第一石油類（水溶性）", limit: 400, unit: "L" },
+  oxidizer: { group: 6, name: "過氧化氫", limit: 300, unit: "kg" },
 };
-// 取景範圍 [左, 下, 右, 上]，單位公尺
-const SHOTS = { room: [-0.1, 0, 2.7, 2.2], rack: [0.1, 0, 1.75, 1.08], before: [0, 0, 1.85, 2.35], after: [-2.65, 0, 2.75, 2.1] };
-// 存放缺失（氧化性液體和酒精類同架時才會出現）
-const FINDINGS = [
+// 清點順序。bottles 是置物架上要顯示的瓶子，可用編號：過氧化氫 01–04、乙醇 05–08（下層），異丙醇 17–24（上層），前排由左到右
+const CHEMS = [
   {
-    title: "過氧化氫和易燃液體放在同一座架子",
-    why: "過氧化氫分解會放出氧氣，助長燃燒。同架的乙醇、異丙醇一旦起火，火勢會更難控制。",
-    basis: "三份安全資料表的「儲存」都要求分開存放。儲存場所另受法規第 46-2 條第 2 款限制。",
-    fix: "把過氧化氫移到專用架，和易燃液體隔開。",
+    id: "ipa", name: "異丙醇", look: "白色", law: "alcohol", drumColor: [0.86, 0.87, 0.85], bottles: ["Bottle_18", "Bottle_20", "Bottle_23"],
+    why: "閃火點 12 °C，是易燃液體；它是碳原子數 3 的醇，管制量看「酒精類」。",
   },
   {
-    title: "紙箱和過氧化氫放在同一座架子",
-    why: "紙箱是可燃物，起火時過氧化氫會讓它燒得更快。",
-    basis: "過氧化氫安全資料表的「儲存」：遠離可燃物。儲存場所另受法規第 46-2 條第 1 款限制。",
-    fix: "把紙箱移到一般物料區，架上只放同類化學品。",
+    id: "h2o2", name: "過氧化氫", look: "黃色", law: "oxidizer", bottles: ["Bottle_01", "Bottle_03"],
+    why: "它本身不燃，但會放出氧氣助長燃燒，是氧化性液體。",
+  },
+  {
+    id: "ethanol", name: "乙醇", look: "藍色", law: "alcohol", drumColor: [0.08, 0.26, 0.64], bottles: ["Bottle_06", "Bottle_08"],
+    why: "閃火點約 13 °C，是易燃液體；濃度 95% 的酒精，管制量看「酒精類」。",
+  },
+  {
+    id: "acetone", name: "丙酮", look: "紅色", law: "petro1w", drumColor: [0.72, 0.07, 0.06], bottles: [],
+    why: "閃火點 −20 °C，是易燃液體；不屬於醇類，又能和水互溶，管制量看「第一石油類」的水溶性液體。",
   },
 ];
-// 畫面上的標籤：文字和指向的位置（公尺）
-const TAGS = {
-  before: [["1", 0.31, 0.46, 2.1], ["1", 0.65, 0.46, 2.1], ["2", 0.92, 1.5, 2.0]],
-  after: [["1　過氧化氫專用架", -2.12, 1.88, 2.1], ["2　只放易燃液體", 0.92, 1.88, 2.1]],
-};
+// 鐵桶區由左到右
+const DRUMS = ["acetone", "ipa", "acetone", "ethanol", "ipa", "acetone"];
+// 取景範圍 [左, 下, 右, 上]，單位公尺
+const SHOTS = { room: [-0.1, 0, 2.7, 2.2], rack: [0.1, 0, 1.75, 1.08], drums: [-2.1, 0, 2.1, 1.45] };
 // ==========================
 
 const $ = id => document.getElementById(id);
-const bottles = CHEMS.flatMap(c => c.bottles.map(name => ({ name, chem: c })));
+const GROUPS = ["一", "二", "三", "四", "五", "六"];
+const items = [
+  ...CHEMS.flatMap(c => c.bottles.map(name => ({ name, chem: c, view: "rack", liters: BOTTLE }))),
+  ...DRUMS.map((id, i) => ({ name: "Drum_" + (i + 1), chem: CHEMS.find(c => c.id === id), view: "drums", liters: DRUM })),
+];
+const itemsOf = c => items.filter(x => x.chem === c);
 let sheet, note, scene;
-let review = null; // 結束後的檢討畫面：null、"before"、"after"
 
-// step：0 = 看文件，1..N = 清點第 N 種，N+1 = 完成
-let step = 0, picked = [], read = new Set(), hinted = [], openId, messageTimer;
+// step：0 = 看文件，1..N = 清點並判斷第 N 種，N+1 = 完成
+let step = 0, view = "rack", picked = [], read = new Set(), hinted = [], answers = {}, openId, messageTimer;
 const target = () => CHEMS[step - 1];
-const locked = b => CHEMS.indexOf(b.chem) + 1 < step;
+const locked = x => CHEMS.indexOf(x.chem) + 1 < step;
+
+// 數量、管制量和正確答案
+function facts(c) {
+  const law = LAW[c.law], list = itemsOf(c), liters = list.reduce((sum, x) => sum + x.liters, 0);
+  const density = parseFloat(sheet[c.id].props["比重"]);
+  const amount = law.unit === "kg" ? liters * density : liters;
+  const bottles = list.filter(x => x.liters === BOTTLE).length, drums = list.length - bottles;
+  const parts = [bottles && `${BOTTLE} L 瓶裝 × ${bottles}`, drums && `${DRUM} L 鐵桶 × ${drums}`].filter(Boolean).join("，");
+  return { law, liters, density, amount, parts, ratio: amount / law.limit, over: amount > law.limit, text: `${Math.round(amount)} ${law.unit}` };
+}
 
 // ---- 點選區：透明按鈕蓋在 3D 物件上，滑鼠、觸控、鍵盤都能用
 const spots = {};
-function addSpot(name, onclick) {
+function addSpot(name, inView, onclick) {
   const el = document.createElement("button");
-  el.type = "button"; el.className = "spot";
+  el.type = "button"; el.className = "spot"; el.dataset.view = inView;
   el.innerHTML = '<span class="num"></span><span class="arrow"></span>';
   el.onclick = onclick;
   $("spots").append(el);
   spots[name] = el;
 }
-addSpot("SDS_Holder", () => openDoc(DOCS.find(d => !read.has(d.id))?.id ?? openId));
+addSpot("SDS_Holder", "rack", () => openDoc(DOCS.find(d => !read.has(d.id))?.id ?? openId));
 spots.SDS_Holder.setAttribute("aria-label", "SDS 安全資料表架");
-for (const b of bottles) addSpot(b.name, () => pick(b));
+for (const x of items) addSpot(x.name, x.view, () => pick(x));
 
 function say(text) {
   clearTimeout(messageTimer);
@@ -68,77 +77,108 @@ function say(text) {
 }
 
 function update() {
-  $("steps").innerHTML = ["看文件", ...CHEMS.map(c => "清點" + c.name)].map((n, i) =>
+  $("steps").innerHTML = ["看文件", ...CHEMS.map(c => c.name)].map((n, i) =>
     `<li class="${i < step ? "done" : i === step ? "now" : ""}"${i === step ? ' aria-current="step"' : ""}>${i < step ? "✓ " : ""}${n}</li>`).join("");
   const t = target();
-  $("goal-title").textContent = review ? (review === "before" ? "改善前：紅色是有缺失的地方" : "改善後：分開存放") : step === 0 ? "點選牆上的 SDS 安全資料表架" : t ? `點選架上所有的${t.name}（${t.look}）` : "清點完成";
-  $("goal-text").textContent = step === 0 ? `先看完 ${CHEMS.length} 份安全資料表和法規，再到旁邊的置物架清點。`
-    : t ? "每一瓶點一下，點錯再點一次取消。全部點完後按「數好了」。" : "";
-  $("tools").hidden = !t;
-  $("tally").textContent = `已點 ${picked.length} 瓶`;
+  $("goal-title").textContent = step === 0 ? "點選牆上的 SDS 安全資料表架" : t ? `點選所有的${t.name}（${t.look}）` : "訓練完成";
+  $("goal-text").textContent = step === 0 ? `先看完 ${CHEMS.length} 份安全資料表和法規，再開始清點。`
+    : t ? "置物架和鐵桶區都要看。每個點一下，點錯再點一次取消，全部點完按「數好了」。" : "";
+  $("tools").hidden = $("views").hidden = !t;
+  $("tally").textContent = `已點 ${picked.length} 個`;
+  for (const b of $("views").children) b.setAttribute("aria-pressed", b.dataset.view === view);
+  for (const el of Object.values(spots)) el.hidden = el.dataset.view !== view;
   spots.SDS_Holder.querySelector(".arrow").textContent = step === 0 ? "▼" : "";
-  for (const b of bottles) {
-    const el = spots[b.name], n = picked.indexOf(b.name) + 1;
-    el.querySelector(".num").textContent = locked(b) ? "✓" : n || "";
-    el.querySelector(".arrow").textContent = hinted.includes(b.name) ? "▼" : "";
-    el.setAttribute("aria-label", `${b.chem.name} ${LITERS} L${locked(b) ? "，已清點完成" : n ? "，已點選" : ""}`);
+  for (const x of items) {
+    const el = spots[x.name], n = picked.indexOf(x.name) + 1;
+    el.querySelector(".num").textContent = locked(x) ? "✓" : n || "";
+    el.querySelector(".arrow").textContent = hinted.includes(x.name) ? "▼" : "";
+    el.setAttribute("aria-label", `${x.chem.name} ${x.liters} L${locked(x) ? "，已清點完成" : n ? "，已點選" : ""}`);
   }
 }
 
-function pick(b) {
+function pick(x) {
   const t = target();
   if (step === 0) return say("先看完牆上的 SDS 文件，再來清點。");
-  if (!t || locked(b)) return;
-  if (b.chem !== t) return say(`這瓶是${b.chem.name}，現在要清點的是${t.name}。`);
-  picked = picked.includes(b.name) ? picked.filter(x => x !== b.name) : [...picked, b.name];
-  hinted = hinted.filter(x => x !== b.name);
+  if (!t || locked(x)) return;
+  if (x.chem !== t) return say(`這是${x.chem.name}，現在要清點的是${t.name}。`);
+  picked = picked.includes(x.name) ? picked.filter(n => n !== x.name) : [...picked, x.name];
+  hinted = hinted.filter(n => n !== x.name);
   say("");
   update();
 }
 
 function confirmCount() {
   const t = target();
-  if (picked.length < t.bottles.length) return say(`${t.name}還沒點完，架子上再看一次。`);
-  say(`${t.name}共 ${picked.length} 瓶，正確。`);
-  picked = []; hinted = [];
-  step++;
-  update();
-  if (!target()) showResult();
+  if (picked.length < itemsOf(t).length) return say(`${t.name}還沒點完，置物架和鐵桶區都再看一次。`);
+  say("");
+  openJudge(t);
 }
 
-// 附表一附註二：各類「數量 ÷ 管制量」加總，達 1 即為達管制量
-function judge() {
-  const rows = Object.entries(LAW).map(([key, law]) => {
-    const amount = CHEMS.filter(c => c.law === key).reduce((sum, c) =>
-      sum + c.bottles.length * LITERS * (law.unit === "kg" ? parseFloat(sheet[c.id].props["比重"]) : 1), 0);
-    return { ...law, amount, ratio: amount / law.limit };
-  }).filter(r => r.amount > 0);
-  const total = rows.reduce((sum, r) => sum + r.ratio, 0);
-  return { rows, total, ok: total < 1, mixed: new Set(rows.map(r => r.group)).size > 1 };
+// ---- 判斷題：第幾類、有沒有超過管制量
+let choice, judged;
+function openJudge(c) {
+  const f = facts(c);
+  choice = {}; judged = false;
+  $("judge-title").textContent = `判斷：${c.name}`;
+  $("judge-amount").textContent = `共 ${f.liters} L`;
+  $("judge-parts").textContent = f.parts + (f.law.unit === "kg" ? `。比重 ${f.density}，換算約 ${f.text}` : "");
+  $("q-group").innerHTML = GROUPS.map((g, i) => `<button type="button" data-value="${i + 1}" aria-pressed="false">第${g}類</button>`).join("");
+  $("q-over").innerHTML = ["沒有超過", "超過"].map((s, i) => `<button type="button" data-value="${i}" aria-pressed="false">${s}</button>`).join("");
+  $("feedback").hidden = true;
+  $("judge-note").textContent = "";
+  $("judge-ok").textContent = "送出答案";
+  $("judge").showModal();
+  $("judge-scroll").scrollTop = 0;
+}
+for (const key of ["group", "over"]) $("q-" + key).onclick = e => {
+  const b = e.target.closest("button");
+  if (!b || judged) return;
+  choice[key] = +b.dataset.value;
+  for (const x of $("q-" + key).children) x.setAttribute("aria-pressed", x === b);
+  $("judge-note").textContent = "";
+};
+
+function submitJudge() {
+  const c = target(), f = facts(c);
+  if (judged) {
+    $("judge").close();
+    picked = []; hinted = []; step++;
+    // 下一種沒有瓶裝就直接切到鐵桶區
+    if (target()) view = itemsOf(target())[0].view;
+    update();
+    if (!target()) showResult();
+    return;
+  }
+  if (choice.group === undefined || choice.over === undefined) { $("judge-note").textContent = "兩題都要選。"; return; }
+  judged = true;
+  const right = { group: f.law.group, over: +f.over };
+  answers[c.id] = { group: choice.group === right.group, over: choice.over === right.over };
+  for (const key of ["group", "over"]) for (const b of $("q-" + key).children) {
+    const value = +b.dataset.value;
+    b.classList.toggle("right", value === right[key]);
+    b.classList.toggle("wrong", value === choice[key] && value !== right[key]);
+  }
+  const a = answers[c.id], mark = ok => ok ? '<b class="good">答對</b>' : '<b class="miss">答錯</b>';
+  $("feedback").innerHTML = `<p>${mark(a.group)}　${c.name}是第${GROUPS[right.group - 1]}類。${c.why}</p>
+    <p>${mark(a.over)}　現有 ${f.text}，管制量 ${f.law.limit} ${f.law.unit}，${f.over ? "超過" : "沒有超過"}。</p>`;
+  $("feedback").hidden = false;
+  $("judge-ok").textContent = CHEMS[step] ? "下一種" : "看結果";
+  $("feedback").scrollIntoView({ block: "nearest" });
 }
 
 function showResult() {
-  const row = (name, n) => `<tr><td>${name}</td><td>${n} 瓶</td><td>${n * LITERS} L</td></tr>`;
-  $("rows").innerHTML = CHEMS.map(c => row(c.name, c.bottles.length)).join("");
-  $("total").innerHTML = row("合計", bottles.length);
-
-  const j = judge(), num = (n, d) => n.toFixed(d);
-  $("verdict").className = j.ok ? "ok" : "bad";
-  $("verdict-title").textContent = j.ok ? "儲存量符合法規標準" : "儲存量超出一般存放標準";
-  $("verdict-text").textContent = j.ok
-    ? `合計為管制量的 ${num(j.total, 2)} 倍，未達 1 倍，不必另設公共危險物品儲存場所。`
-    : `合計為管制量的 ${num(j.total, 2)} 倍，已達管制量，必須存放在依法設置的儲存場所。`;
-  $("law-rows").innerHTML = j.rows.map(r =>
-    `<tr><td>${r.name}</td><td>${+num(r.amount, 1)} ${r.unit}</td><td>${r.limit} ${r.unit}</td><td>${num(r.ratio, 2)}</td></tr>`).join("");
-  $("law-total").innerHTML = `<tr><td colspan="3">合計倍數</td><td>${num(j.total, 2)}</td></tr>`;
-  $("mixed").hidden = $("toreview").hidden = !j.mixed;
-  $("restart").classList.toggle("primary", !j.mixed);
-  say("");
+  const all = CHEMS.map(c => ({ c, f: facts(c), a: answers[c.id] }));
+  const score = all.reduce((n, { a }) => n + a.group + a.over, 0), total = all.reduce((sum, { f }) => sum + f.ratio, 0);
+  const cell = (ok, text) => `<td class="${ok ? "good" : "miss"}">${ok ? "✓" : "✗"} ${text}</td>`;
+  $("score").textContent = `答對 ${score} / ${CHEMS.length * 2} 題`;
+  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr><td>${c.name}</td>${cell(a.group, "第" + GROUPS[f.law.group - 1] + "類")}
+    <td>${f.text}</td><td>${f.law.limit} ${f.law.unit}</td>${cell(a.over, f.over ? "超過" : "沒超過")}</tr>`).join("");
+  $("total").textContent = `法規規定，存放兩種以上時要把各自的「數量 ÷ 管制量」加總。這裡加總是 ${total.toFixed(2)} 倍，${total > 1 ? "大於 1，整體已達管制量以上" : "沒有大於 1，整體未達管制量"}。`;
   $("result").showModal();
-  $("result").scrollTop = 0;
+  $("result-scroll").scrollTop = 0;
 }
 
-// 文件架上的文件：三份安全資料表＋法規
+// ---- 文件架上的文件：安全資料表＋法規
 const DOCS = [...CHEMS.map(c => ({ id: c.id, name: c.name })), { id: "law", name: "法規" }];
 function sdsHtml(s) {
   const list = a => `<ul>${a.map(x => `<li>${x}</li>`).join("")}</ul>`;
@@ -146,9 +186,10 @@ function sdsHtml(s) {
     <img src="scene/textures/${s.label}" alt="${s.name}的容器標籤">
     <div><h2 id="doc-name">${s.name}</h2><p class="sub">${s.en}，${s.un}</p>
       <h3>危害</h3>${list(s.hazards)}
+      <h3>物理化學性質</h3>${list(Object.entries(s.props).map(([k, v]) => `${k}：${v}`))}
+      <h3>滅火</h3><p>${s.fire}</p>
       <h3>個人防護</h3><p>${s.ppe}</p>
-      <h3>儲存</h3><p>${s.storage}</p>
-      <h3>洩漏處理</h3><p>${s.spill}</p></div>
+      <h3>儲存</h3><p>${s.storage}</p></div>
     <p class="note">${note}</p>`;
 }
 
@@ -158,7 +199,8 @@ function openDoc(id) {
   $("tabs").innerHTML = DOCS.map(d =>
     `<button type="button" data-id="${d.id}" aria-current="${d.id === id}">${read.has(d.id) ? "✓ " : ""}${d.name}</button>`).join("");
   $("doc-body").innerHTML = id === "law" ? LAW_DOC : sdsHtml(sheet[id]);
-  $("doc-next").textContent = DOCS.some(d => !read.has(d.id)) ? "下一份" : step === 0 ? "看完了，去清點" : target() ? "回到清點" : review ? "回到缺失與改善" : "回到結果";
+  $("doc-next").textContent = DOCS.some(d => !read.has(d.id)) ? "下一份" : step === 0 ? "看完了，去清點"
+    : $("judge").open ? "回到題目" : target() ? "回到清點" : "回到結果";
   if (!$("doc").open) $("doc").showModal();
   $("doc-body").scrollTop = 0;
 }
@@ -170,31 +212,8 @@ function nextDoc() {
   if (step === 0) { step = 1; update(); }
 }
 
-// ---- 缺失與改善：左邊看場景，右邊看說明
-$("findings").innerHTML = FINDINGS.map(f => `<li><h3>${f.title}</h3><p>${f.why}</p>
-  <p class="basis">依據：${f.basis}</p><p class="fix"><b>改善：</b>${f.fix}</p></li>`).join("");
-$("missing").innerHTML = FINDINGS.map(f => `<li>${f.title}</li>`).join("");
-
-function showReview(which) {
-  if (scene && (review === "after") !== (which === "after")) scene.setImproved(which === "after");
-  review = which;
-  say("");
-  $("review").hidden = !which;
-  $("spots").hidden = !!which;
-  $("before").setAttribute("aria-pressed", which === "before");
-  $("after").setAttribute("aria-pressed", which === "after");
-  $("tags").innerHTML = (TAGS[which] || []).map(([text]) => `<span class="tag ${which}">${text}</span>`).join("");
-  update();
-}
-$("before").onclick = () => showReview("before");
-$("after").onclick = () => showReview("after");
-$("toreview").onclick = () => { $("result").close(); showReview("before"); $("before").focus(); };
-$("again").onclick = start;
-$("lawagain").onclick = () => openDoc("law");
-
 function start() {
-  showReview(null);
-  step = 0; picked = []; hinted = []; read = new Set();
+  step = 0; view = "rack"; picked = []; hinted = []; answers = {}; read = new Set();
   $("result").close();
   say("");
   update();
@@ -204,39 +223,36 @@ $("tabs").onclick = e => { const b = e.target.closest("button"); if (b) openDoc(
 $("doc-next").onclick = nextDoc;
 $("doc-close").onclick = () => $("doc").close();
 $("reread").onclick = () => openDoc(openId);
+$("views").onclick = e => { const b = e.target.closest("button"); if (b) { view = b.dataset.view; update(); } };
 $("confirm").onclick = confirmCount;
 $("hint").onclick = () => {
-  hinted = target().bottles.filter(n => !picked.includes(n));
+  const left = itemsOf(target()).filter(x => !picked.includes(x.name));
+  hinted = left.map(x => x.name);
+  // 這個畫面已經點完，就切到還有漏的那一邊
+  if (left.length && !left.some(x => x.view === view)) view = left[0].view;
   update();
-  say(hinted.length ? `箭頭指的就是還沒點的${target().name}。` : "都點到了，按「數好了」。");
+  say(left.length ? `箭頭指的就是還沒點的${target().name}。` : "都點到了，按「數好了」。");
 };
-$("readlaw").onclick = () => openDoc("law");
+$("judge-sds").onclick = () => openDoc(target().id);
+$("judge-law").onclick = $("readlaw").onclick = () => openDoc("law");
+$("judge-ok").onclick = submitJudge;
 $("restart").onclick = start;
-$("result").addEventListener("cancel", e => e.preventDefault());
+for (const id of ["judge", "result"]) $(id).addEventListener("cancel", e => e.preventDefault());
 
-// ---- 畫面：看文件時拍整面牆，清點時自動拉近到置物架
+// ---- 畫面：看文件時拍整面牆，清點時自動拉近；切換置物架和鐵桶區時直接換畫面
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-let shot = SHOTS.room.slice(), last = 0;
+let shot = SHOTS.room.slice(), shownView = "rack", last = 0;
 function loop(now) {
-  const goal = review ? SHOTS[review] : step === 0 ? SHOTS.room : SHOTS.rack;
+  const goal = step === 0 ? SHOTS.room : SHOTS[view];
+  if (view !== shownView) { shownView = view; shot = goal.slice(); }
   const k = calm.matches ? 1 : 1 - Math.exp(-(now - last) / 160);
   last = now;
   shot = shot.map((v, i) => Math.abs(goal[i] - v) < 0.001 ? goal[i] : v + (goal[i] - v) * k);
-  scene.aim(shot);
-  const pulse = calm.matches ? 0.8 : 0.55 + 0.45 * Math.sin(now / 220);
-  if (review) {
-    const h2o2 = CHEMS.find(c => c.id === "h2o2").bottles;
-    const marked = name => h2o2.includes(name) || name.endsWith("_Carton");
-    scene.render(name => marked(name) ? (review === "before" ? 2 : 1) : 0, review === "before" ? [1, 0.15, 0.1] : [0.25, 0.9, 0.45]);
-    [...$("tags").children].forEach((el, i) => {
-      const [x, y] = scene.project(...TAGS[review][i].slice(1));
-      const half = el.offsetWidth / 2 + 6, w = $("stage").clientWidth;
-      el.style.left = Math.min(Math.max(x / 100 * w, half), w - half) + "px"; el.style.top = y + "%";
-    });
-    return void requestAnimationFrame(loop);
-  }
-  scene.render(name => (name === "SDS_Holder" ? step === 0 : hinted.includes(name)) ? pulse : 0, [1, 0.72, 0.1]);
+  scene.aim(view, shot);
+  const glow = calm.matches || Math.sin(now / 220) > -0.3 ? 1 : 0;
+  scene.render(name => (name === "SDS_Holder" ? step === 0 : hinted.includes(name)) ? glow : 0, [1, 0.72, 0.1]);
   for (const name in spots) {
+    if (spots[name].hidden) continue;
     const r = scene.rect(name);
     for (const p in r) spots[name].style[p] = r[p].toFixed(3) + "%";
   }
@@ -246,10 +262,12 @@ function loop(now) {
 update();
 (async () => {
   if (location.protocol === "file:") throw new Error("請點兩下 start.bat 開啟，直接開 index.html 無法載入場景。");
-  const [data, s] = await Promise.all([
-    fetch("sds.json").then(r => { if (!r.ok) throw new Error("sds.json 讀取失敗"); return r.json(); }),
-    loadScene($("c"), bottles.map(b => b.name), CHEMS.find(c => c.id === "h2o2").bottles)]);
-  sheet = Object.fromEntries(data.items.map(x => [x.id, x])); note = data.note; scene = s;
+  const response = await fetch("sds.json");
+  if (!response.ok) throw new Error("sds.json 讀取失敗");
+  const data = await response.json();
+  sheet = Object.fromEntries(data.items.map(x => [x.id, x])); note = data.note;
+  scene = await loadScene($("c"), items.filter(x => x.view === "rack").map(x => x.name),
+    items.filter(x => x.view === "drums").map(x => ({ name: x.name, label: sheet[x.chem.id].label, color: x.chem.drumColor })));
   $("load").hidden = true;
   $("spots").hidden = false;
   requestAnimationFrame(loop);
