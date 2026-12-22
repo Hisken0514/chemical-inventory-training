@@ -6,7 +6,16 @@ const MAP_ITEMS = [
   ["north", "方位", "missing"], ["road", "周邊道路", "there"], ["scale", "比例尺", "missing"], ["staff", "員工名單", "no"],
   ["route", "逃生路線", "missing"], ["legend", "圖例", "there"], ["goods", "危險物品位置", "missing"], ["price", "化學品價格", "no"],
 ];
+// 危險物品代碼：[代碼, 化學品 id, 種類]。代碼由工廠自己編，要和申報表的編號一樣；這裡 A 是易燃液體，B 是氧化性液體
+const CODES = [
+  ["A-001", "ipa", "易燃液體"],
+  ["A-002", "acetone", "易燃液體"],
+  ["A-003", "ethanol", "易燃液體"],
+  ["B-001", "h2o2", "氧化性液體"],
+];
 // ==========================
+const chemOf = id => CHEMS.find(c => c.id === id);
+const codesAt = place => CODES.filter(([, id]) => itemsOf(chemOf(id)).some(x => x.view === place)).map(([code]) => code);
 
 const LEVELS = [
   { name: "現場清點", text: "看文件、清點、判斷第幾類和有沒有超過管制量" },
@@ -34,7 +43,7 @@ function openLevel(n) {
 
 // ---- 第 2 關：圖面依場景實際位置繪製，1 公尺 = 100 單位，房間 6 × 5 公尺
 const SPOT_NAMES = { rack: "置物架", drums: "鐵桶區", desk: "辦公桌", bin: "廢棄物桶", door: "出入口" };
-function planSvg(has, asking) {
+function planSvg(has, asking, codes = has.goods) {
   const tag = (x, y, list) => list.map((t, i) => `<g><circle cx="${x + i * 86}" cy="${y}" r="8" fill="#d22"/><text x="${x + 12 + i * 86}" y="${y + 7}" class="code">${t}</text></g>`).join("");
   const zone = (id, x, y, w, h) => `<rect class="zone" data-zone="${id}" role="button" tabindex="0" aria-label="${SPOT_NAMES[id]}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`;
   return `<svg class="plan" viewBox="-330 -362 660 716" role="group" aria-label="化學品儲藏室配置圖">
@@ -49,7 +58,8 @@ function planSvg(has, asking) {
     <path d="M-142 -248h14v26h-14z" fill="#d22"/>
     <text x="180" y="-212">置物架</text><text x="-212" y="-155">廢棄物桶</text><text x="-216" y="-92">辦公桌</text><text x="0" y="${has.goods ? 126 : 158}" text-anchor="middle">鐵桶區</text>
     ${has.route ? `<g fill="none" stroke="#0a7a3c" stroke-width="7" stroke-dasharray="18 10"><path d="M0 ${has.goods ? 96 : 125}V-60L-62 -120V-282" marker-end="url(#head)"/><path d="M-215 -60H-62"/></g><text x="14" y="20" class="route">逃生路線</text>` : ""}
-    ${has.goods ? tag(20, -172, ["A-001", "A-003", "B-001"]) + tag(-128, 152, ["A-001", "A-002", "A-003"]) : ""}
+    ${has.goods ? tag(20, -172, codesAt("rack")) + tag(-128, 152, codesAt("drums")) : ""}
+    ${codes ? `<g class="codes"><rect x="-290" y="-28" width="226" height="154" fill="#fff" stroke="#222" stroke-width="2"/><text x="-278" y="0">代碼說明</text>${CODES.map(([code, id], i) => `<text x="-278" y="${29 + i * 29}" class="code">${code}</text><text x="-196" y="${29 + i * 29}">${chemOf(id).name}</text>`).join("")}</g>` : ""}
     ${has.north ? `<g transform="translate(250 -20)"><path d="M0 44V-30M-28 14H28" stroke="#222" stroke-width="4"/><path d="M0 -50L13 -20H-13z" fill="#222"/><text x="0" y="-58" text-anchor="middle">北</text></g>` : ""}
     ${has.scale ? `<g><path d="M150 312V322H300V312M200 322V314M250 322V314" transform="translate(0 0)" fill="none" stroke="#222" stroke-width="4"/><text x="150" y="304" text-anchor="middle">0</text><text x="284" y="304" text-anchor="middle">1.5 m</text></g>` : ""}
     <g transform="translate(-306 0)"><text x="0" y="304">圖例</text><rect x="58" y="288" width="34" height="14" fill="#999"/><text x="100" y="304">緊急出口</text><path d="M212 281h14v26h-14z" fill="#d22"/><text x="234" y="304">滅火器</text>
@@ -81,7 +91,7 @@ function startMap() {
   $("lv-scroll").scrollTop = 0;
 }
 function drawMap() {
-  $("lv-plan").innerHTML = planSvg(has, asking.length > 0);
+  $("lv-plan").innerHTML = planSvg(has, asking.length > 0, has.goods || adding === "goods");
   $("lv-ask").textContent = asking.length ? asking[0][1] : complete() ? "配置圖補齊了。" : "這張配置圖缺少什麼？點選要補上的項目。";
   for (const b of $("lv-body").querySelectorAll("[data-item]")) {
     const [id] = MAP_ITEMS[b.dataset.item];
@@ -108,6 +118,7 @@ function tapItem(i) {
   if (!PLACE[id]) return putItem(id);
   adding = id; asking = [...PLACE[id]];
   drawMap();
+  if (id === "goods") $("lv-note").textContent = "代碼就是申報表上的編號：A 是易燃液體，B 是氧化性液體。";
   $("lv-ask").scrollIntoView({ block: "nearest" });
 }
 function tapZone(zone) {
@@ -122,9 +133,13 @@ function showMapResult() {
   finishLevel(2);
   $("lv-title").textContent = wrong ? `圖面補齊了，點錯 ${wrong} 次` : "圖面補齊了，全部一次答對";
   $("lv-note").textContent = "";
-  $("lv-body").innerHTML = `<div class="plan-done">${planSvg(has, false)}</div><h3>這關的重點</h3><ul class="points">
+  $("lv-body").innerHTML = `<div class="plan-done">${planSvg(has, false)}</div><h3>危險物品代碼</h3>
+    <p class="sub">代碼就是申報表上的編號，看到圖上的代碼，就能查到是哪一種化學品。編號由工廠自己依物質種類排，這張圖的 A 是易燃液體，B 是氧化性液體。</p>
+    <table class="code-table"><thead><tr><th>代碼</th><th>化學品</th><th>種類</th><th>放在哪裡</th></tr></thead><tbody>${CODES.map(([code, id, kind]) => `<tr><td>${code}</td><td>${chemOf(id).name}</td><td>${kind}</td><td>${["rack", "drums"].filter(p => codesAt(p).includes(code)).map(p => SPOT_NAMES[p]).join("、")}</td></tr>`).join("")}</tbody></table>
+    <h3>這關的重點</h3><ul class="points">
     <li>配置圖要有<b>方位、比例尺（或實際距離）、圖例、周邊道路</b>。</li>
-    <li>危險物品要在圖上標出<b>放置位置</b>，編號要和申報表一致。</li>
+    <li>危險物品要在圖上標出<b>放置位置</b>，代碼要和申報表的編號一致。</li>
+    <li>同一種化學品放在兩個地方，兩處都要標，申報表也要<b>分開填</b>。</li>
     <li>機械設備配置圖要畫出<b>通道路線</b>，發生火災時就是逃生動線。</li>
     <li>建築物有 2 層以上，要<b>逐層</b>繪製。</li></ul>
     <p class="source">供教學示範使用，實際申報請依主管機關最新規定。</p>`;
