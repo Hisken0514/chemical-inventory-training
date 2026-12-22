@@ -10,33 +10,34 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header>
-  <ol id="steps"></ol>
+  <ol id="steps" class="steps"></ol>
   <div aria-live="polite"><h1 id="goal-title"></h1><p id="goal-text"></p></div>
-  <div id="tools" hidden>
-    <output id="tally"></output>
-    <button id="reread" type="button">看文件</button>
-    <button id="hint" type="button">提示</button>
-    <button id="confirm" type="button" class="primary">數好了</button>
-  </div>
 </header>
+
+<!-- 橫式排在右上角，直式手機排在最下面 -->
+<div id="tools" role="group" aria-label="清點" hidden>
+  <output id="tally"></output>
+  <button id="reread" type="button">看文件</button>
+  <button id="hint" type="button">提示</button>
+  <button id="confirm" type="button" class="primary">數好了</button>
+</div>
 
 <main>
   <div id="stage">
     <canvas id="c" aria-hidden="true"></canvas>
+    <div id="free" aria-hidden="true"></div>
     <div id="spots" role="group" aria-label="化學品儲藏室" hidden></div>
-    <div id="views" role="group" aria-label="切換畫面" hidden><button type="button" data-view="rack">置物架</button><button type="button" data-view="drums">鐵桶區</button></div>
-    <button id="full" type="button" hidden>全螢幕</button>
-    <button id="levels" type="button">選關卡</button>
-    <button id="unzoom" type="button" hidden>縮回原本大小</button>
-    <p id="load">載入場景中…</p>
+    <div id="views" role="group" aria-label="切換畫面" hidden><button type="button" data-view="rack">置物架 <b></b></button><button type="button" data-view="drums">鐵桶區 <b></b></button></div>
+    <div id="corner" hidden><button id="full" type="button" hidden>全螢幕</button><button id="levels" type="button">選關卡</button><button id="unzoom" type="button" hidden>縮回原本大小</button></div>
+    <div id="label" role="status" hidden><img alt=""><p></p></div>
     <p id="message" role="status"></p>
+    <div id="load"><p id="load-text">載入場景中…</p><progress id="load-bar" max="1" value="0"></progress></div>
   </div>
 </main>
-
 
 <dialog id="doc" aria-labelledby="doc-name">
   <nav id="tabs" aria-label="文件"></nav>
@@ -45,30 +46,30 @@
 </dialog>
 
 <dialog id="judge" class="card" aria-labelledby="judge-title">
-  <div id="judge-scroll" class="scroll">
-    <h2 id="judge-title"></h2>
-    <p id="judge-part" class="sub"></p>
-    <div id="judge-body"></div>
-    <div id="feedback" role="status" hidden></div>
-  </div>
+  <div class="top"><h2 id="judge-title"></h2><ol id="judge-part" class="steps"></ol></div>
+  <div id="judge-scroll" class="scroll"><div id="judge-body"></div></div>
+  <p id="feedback" role="status" hidden></p>
   <p id="judge-note" role="alert"></p>
   <footer><button id="judge-sds" type="button">看 SDS</button><button id="judge-law" type="button">看法規</button><button id="judge-ok" type="button" class="primary"></button></footer>
 </dialog>
 
 <dialog id="result" class="card" aria-labelledby="score">
   <div id="result-scroll" class="scroll" tabindex="-1" autofocus>
+    <p id="result-stars" class="stars big" role="img"></p>
     <h2 id="score"></h2>
-    <p class="sub">✓ 是你答對的，✗ 是你答錯的，表格裡都是正確答案。</p>
-    <div class="wide"><table><thead><tr><th>化學品</th><th>範圍</th><th>現有量</th><th>管制量</th><th>判定</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p id="result-sub" class="sub"></p>
+    <div class="wide"><table><thead><tr><th>化學品</th><th>清點</th><th>範圍</th><th>現有量</th><th>管制量</th><th>判定</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p class="sub">✓ 答對，✗ 答錯，表格裡都是正確答案。</p>
+    <p id="traps" hidden></p>
     <div id="warn" role="alert" hidden></div>
     <p class="source">依據經濟部「工廠危險物品申報辦法」（113 年 4 月 24 日修正）附表一、附表二和第 11 條，供教學示範使用。</p>
   </div>
-  <footer><button id="readlaw" type="button">看法規</button><button id="restart" type="button">再練習一次</button><button id="next" type="button" class="primary">下一關</button></footer>
+  <footer><button id="readlaw" type="button">看法規</button><button id="restart" type="button"></button><button id="next" type="button" class="primary"></button></footer>
 </dialog>
 
 
 <dialog id="menu" class="card" aria-labelledby="menu-title">
-  <div class="scroll"><h2 id="menu-title">選擇關卡</h2><ol id="menu-list"></ol></div>
+  <div class="scroll"><h2 id="menu-title">化學品清點訓練</h2><button id="resume" type="button" class="primary" hidden></button><ol id="menu-list"></ol></div>
   <footer><button id="menu-close" type="button">關閉</button></footer>
 </dialog>
 
@@ -92,10 +93,10 @@
 </dialog>
 
 <!-- 更新檔案時把 v 加 1，手機才不會拿到舊快取 -->
-<script src="scene.js?v=11"></script>
-<script src="law.js?v=11"></script>
-<script src="game.js?v=11"></script>
-<script src="levels.js?v=11"></script>
-<script src="fullscreen.js?v=11"></script>
+<script src="scene.js?v=12"></script>
+<script src="law.js?v=12"></script>
+<script src="game.js?v=12"></script>
+<script src="levels.js?v=12"></script>
+<script src="fullscreen.js?v=12"></script>
 </body>
 </html>
