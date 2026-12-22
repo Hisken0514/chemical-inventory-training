@@ -21,10 +21,6 @@ const LAW_DOC = `
     </tbody>
   </table>
 
-  <h3>放了兩種以上怎麼算？</h3>
-  <p class="point">每一種先除以自己的管制量，再全部加起來。</p>
-  <blockquote><b>附表一 附註二</b>儲存公共危險物品種類在二種以上時，計算其是否達管制量之方法，應以<mark>各該公共危險物品數量除以其管制量，所得商數之和如大於一時，則儲存總量即達管制量以上</mark>。</blockquote>
-
   <p class="note"><a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0120025" target="_blank" rel="noopener">在全國法規資料庫看完整條文</a></p>
 </div>`;
 
