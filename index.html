@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header>
@@ -45,12 +45,8 @@
 <dialog id="judge" class="card" aria-labelledby="judge-title">
   <div id="judge-scroll" class="scroll">
     <h2 id="judge-title"></h2>
-    <p id="judge-amount"></p>
-    <p id="judge-parts" class="sub"></p>
-    <h3>它屬於公共危險物品的第幾類？</h3>
-    <div id="q-group" class="choices three" role="group" aria-label="第幾類"></div>
-    <h3>有沒有超過這一種的管制量？</h3>
-    <div id="q-over" class="choices" role="group" aria-label="有沒有超過管制量"></div>
+    <p id="judge-part" class="sub"></p>
+    <div id="judge-body"></div>
     <div id="feedback" role="status" hidden></div>
   </div>
   <p id="judge-note" role="alert"></p>
@@ -75,9 +71,9 @@
 </dialog>
 
 <!-- 更新檔案時把 v 加 1，手機才不會拿到舊快取 -->
-<script src="scene.js?v=3"></script>
-<script src="law.js?v=3"></script>
-<script src="game.js?v=3"></script>
-<script src="fullscreen.js?v=3"></script>
+<script src="scene.js?v=4"></script>
+<script src="law.js?v=4"></script>
+<script src="game.js?v=4"></script>
+<script src="fullscreen.js?v=4"></script>
 </body>
 </html>

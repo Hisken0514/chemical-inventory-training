@@ -23,6 +23,7 @@ const CHEMS = [
   },
   {
     id: "acetone", name: "丙酮", look: "紅色", law: "petro1w", drumColor: [0.72, 0.07, 0.06], bottles: [],
+    clue: "丙酮能和水互溶。",
     why: "閃火點 −20 °C，是易燃液體；不屬於醇類，又能和水互溶，管制量看「第一石油類」的水溶性液體。",
   },
 ];
@@ -34,6 +35,21 @@ const SHOTS = { room: [-0.1, 0, 2.7, 2.2], rack: [0.1, 0, 1.75, 1.08], drums: [-
 
 const $ = id => document.getElementById(id);
 const GROUPS = ["一", "二", "三", "四", "五", "六"];
+// 查表用：類別名稱出自第 3 條，危害碼是 SDS 上常見的對應
+const GROUP_TABLE = [
+  ["氧化性固體", "固體，H271、H272"],
+  ["易燃固體", "固體，H228"],
+  ["發火性液體、發火性固體及禁水性物質", "H250、H260、H261"],
+  ["易燃液體及可燃液體", "液體，H224、H225、H226，有閃火點"],
+  ["自反應物質及有機過氧化物", "H240、H241、H242"],
+  ["氧化性液體", "液體，H271、H272"],
+];
+const LIMIT_TABLE = [
+  ["第四類", "第一石油類（閃火點未達 21 °C），非水溶性", "200 L"],
+  ["第四類", "第一石油類（閃火點未達 21 °C），水溶性", "400 L"],
+  ["第四類", "酒精類（碳原子數 1 到 3 的醇）", "400 L"],
+  ["第六類", "過氧化氫", "300 kg"],
+];
 const items = [
   ...CHEMS.flatMap(c => c.bottles.map(name => ({ name, chem: c, view: "rack", liters: BOTTLE }))),
   ...DRUMS.map((id, i) => ({ name: "Drum_" + (i + 1), chem: CHEMS.find(c => c.id === id), view: "drums", liters: DRUM })),
@@ -52,8 +68,9 @@ function facts(c) {
   const density = parseFloat(sheet[c.id].props["比重"]);
   const amount = law.unit === "kg" ? liters * density : liters;
   const bottles = list.filter(x => x.liters === BOTTLE).length, drums = list.length - bottles;
-  const parts = [bottles && `${BOTTLE} L 瓶裝 × ${bottles}`, drums && `${DRUM} L 鐵桶 × ${drums}`].filter(Boolean).join("，");
-  return { law, liters, density, amount, parts, ratio: amount / law.limit, over: amount > law.limit, text: `${Math.round(amount)} ${law.unit}` };
+  const sum = [bottles && `${BOTTLE} × ${bottles}`, drums && `${DRUM} × ${drums}`].filter(Boolean).join(" + ");
+  const formula = law.unit === "kg" ? `${bottles && drums ? `(${sum})` : sum} × ${density}` : sum;
+  return { law, density, amount, bottles, drums, formula, ratio: amount / law.limit, over: amount > law.limit, text: `${+amount.toFixed(2)} ${law.unit}` };
 }
 
 // ---- 點選區：透明按鈕蓋在 3D 物件上，滑鼠、觸控、鍵盤都能用
@@ -114,33 +131,111 @@ function confirmCount() {
   openJudge(t);
 }
 
-// ---- 判斷題：第幾類、有沒有超過管制量
-let choice, judged;
+// ---- 計算機：先乘除後加減
+function calc(text) {
+  const t = text.match(/\d+\.?\d*|\.\d+|[+−×÷]/g) || [];
+  if (t.join("") !== text || t.length % 2 === 0 || t.some((x, i) => /[+−×÷]/.test(x) !== (i % 2 === 1))) return NaN;
+  let sum = 0, term = +t[0];
+  for (let i = 1; i < t.length; i += 2) {
+    const n = +t[i + 1];
+    if (t[i] === "×") term *= n;
+    else if (t[i] === "÷") term /= n;
+    else { sum += term; term = t[i] === "+" ? n : -n; }
+  }
+  return +(sum + term).toFixed(6);
+}
+let expr = "", fresh = false; // fresh：剛按過等號，再按數字就重新開始
+function press(key) {
+  const last = expr.slice(-1), op = /[+−×÷]/;
+  $("judge-note").textContent = "";
+  if (key === "C") { expr = ""; $("calc-past").textContent = ""; }
+  else if (key === "⌫") expr = expr.slice(0, -1);
+  else if (key === "=") {
+    const v = calc(expr);
+    if (!Number.isFinite(v)) { $("judge-note").textContent = "算式還沒完成。"; return; }
+    // 負數不能再接著算，直接留在畫面上
+    $("calc-past").textContent = expr + " ="; expr = String(v).replace("-", "−");
+  } else if (op.test(key)) {
+    if (!expr) return;
+    expr = (op.test(last) ? expr.slice(0, -1) : expr) + key;
+  } else {
+    if (fresh) expr = "";
+    if (key.length > 1) expr = expr.replace(/[\d.]+$/, "");
+    if (key === "." && /\.\d*$/.test(expr)) return;
+    if (expr.length < 24) expr += key;
+  }
+  fresh = key === "=";
+  $("calc-now").textContent = expr || "0";
+}
+// 點題目裡的數字：直接帶進計算機，取代正在打的那個數字
+const pressNumber = n => { if (fresh) { expr = ""; fresh = false; } expr = expr.replace(/[\d.]+$/, ""); press(n); };
+
+// ---- 判斷題三步：第幾類 → 算現有量 → 有沒有超過管制量
+const PARTS = ["group", "amount", "over"];
+let part, choice, judged, tries;
+const choices = (list, cls = "") => `<div class="choices ${cls}" role="group">${list.map((s, i) => `<button type="button" data-choice="${i}" aria-pressed="false">${s}</button>`).join("")}</div>`;
+const lookup = (title, head, rows) => `<details class="lookup"><summary>${title}</summary><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></details>`;
+
 function openJudge(c) {
-  const f = facts(c);
-  choice = {}; judged = false;
+  answers[c.id] = {};
   $("judge-title").textContent = `判斷：${c.name}`;
-  $("judge-amount").textContent = `共 ${f.liters} L`;
-  $("judge-parts").textContent = f.parts + (f.law.unit === "kg" ? `。比重 ${f.density}，換算約 ${f.text}` : "");
-  $("q-group").innerHTML = GROUPS.map((g, i) => `<button type="button" data-value="${i + 1}" aria-pressed="false">第${g}類</button>`).join("");
-  $("q-over").innerHTML = ["沒有超過", "超過"].map((s, i) => `<button type="button" data-value="${i}" aria-pressed="false">${s}</button>`).join("");
+  $("judge").showModal();
+  showPart(0);
+}
+
+function showPart(n) {
+  const c = target(), f = facts(c), num = (n, word) => `<button type="button" class="num-chip" data-num="${n}" aria-label="輸入 ${n}">${n}</button> ${word}`;
+  part = PARTS[n]; choice = undefined; judged = false; tries = 0; expr = ""; fresh = false;
+  $("judge-part").textContent = `第 ${n + 1} 步，共 3 步`;
+  $("judge-body").innerHTML = part === "group" ? `<h3>它屬於公共危險物品的第幾類？</h3>
+      <p class="sub">先看 SDS 的危害碼和外觀，再查分類表。</p>
+      ${lookup("查分類表", ["類別", "名稱", "SDS 線索"], GROUP_TABLE.map((r, i) => ["第" + GROUPS[i] + "類", ...r]))}
+      ${choices(GROUPS.map(g => `第${g}類`), "three")}`
+    : part === "amount" ? `<h3>現有量一共是多少${f.law.unit === "kg" ? "公斤" : "公升"}？</h3>
+      <div class="calc-wrap"><div class="given"><p class="sub">數字可以直接點，會帶進計算機。</p>
+        ${f.bottles ? `<p>瓶裝：每瓶 ${num(BOTTLE, "L")}，${num(f.bottles, "瓶")}</p>` : ""}
+        ${f.drums ? `<p>鐵桶：每桶 ${num(DRUM, "L")}，${num(f.drums, "桶")}</p>` : ""}
+        ${f.law.unit === "kg" ? `<p>比重：${num(f.density, "")}</p><p class="sub">第六類用公斤算，公斤 = 公升 × 比重。</p>` : ""}</div>
+      <div class="calc"><output id="calc-screen"><small id="calc-past"></small><span id="calc-now">0</span></output>
+        ${[..."789÷456×123−0.=+"].map(k => `<button type="button" data-key="${k}"${/\d|\./.test(k) ? "" : ' class="op"'}>${k}</button>`).join("")}
+        <button type="button" data-key="C" class="half">清除</button><button type="button" data-key="⌫" class="half">退格</button></div></div>`
+    : `<h3>有沒有超過這一種的管制量？</h3>
+      <p>${c.name}現有 <b class="amount">${f.text}</b>${c.clue ? `。${c.clue}` : ""}</p>
+      ${lookup("查管制量表", ["類別", "名稱", "管制量"], LIMIT_TABLE)}
+      ${choices(["沒有超過", "超過"])}`;
   $("feedback").hidden = true;
   $("judge-note").textContent = "";
   $("judge-ok").textContent = "送出答案";
-  $("judge").showModal();
   $("judge-scroll").scrollTop = 0;
 }
-for (const key of ["group", "over"]) $("q-" + key).onclick = e => {
+
+$("judge-body").onclick = e => {
   const b = e.target.closest("button");
   if (!b || judged) return;
-  choice[key] = +b.dataset.value;
-  for (const x of $("q-" + key).children) x.setAttribute("aria-pressed", x === b);
+  if (b.dataset.key) return press(b.dataset.key);
+  if (b.dataset.num) return pressNumber(b.dataset.num);
+  choice = +b.dataset.choice;
+  for (const x of b.parentNode.children) x.setAttribute("aria-pressed", x === b);
   $("judge-note").textContent = "";
 };
+$("judge").addEventListener("keydown", e => {
+  if (part !== "amount" || judged || e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = { "*": "×", "/": "÷", "-": "−", Backspace: "⌫", Delete: "C" }[e.key] || e.key;
+  if (!/^[\d.+−×÷=⌫C]$/.test(key)) return;
+  e.preventDefault();
+  press(key);
+});
+
+function feedback(ok, text) {
+  $("feedback").innerHTML = `<p><b class="${ok ? "good" : "miss"}">${ok ? "答對" : "答錯"}</b>　${text}</p>`;
+  $("feedback").hidden = false;
+  $("feedback").scrollIntoView({ block: "nearest" });
+}
 
 function submitJudge() {
-  const c = target(), f = facts(c);
+  const c = target(), f = facts(c), a = answers[c.id], n = PARTS.indexOf(part);
   if (judged) {
+    if (n < 2) return showPart(n + 1);
     $("judge").close();
     picked = []; hinted = []; step++;
     // 下一種沒有瓶裝就直接切到鐵桶區
@@ -149,30 +244,40 @@ function submitJudge() {
     if (!target()) showResult();
     return;
   }
-  if (choice.group === undefined || choice.over === undefined) { $("judge-note").textContent = "兩題都要選。"; return; }
-  judged = true;
-  const right = { group: f.law.group, over: +f.over };
-  answers[c.id] = { group: choice.group === right.group, over: choice.over === right.over };
-  for (const key of ["group", "over"]) for (const b of $("q-" + key).children) {
-    const value = +b.dataset.value;
-    b.classList.toggle("right", value === right[key]);
-    b.classList.toggle("wrong", value === choice[key] && value !== right[key]);
+  if (part === "amount") {
+    const v = calc(expr);
+    if (!Number.isFinite(v)) { $("judge-note").textContent = "先用計算機算出答案。"; return; }
+    const ok = Math.abs(v - f.amount) < 0.1;
+    a.amount ??= ok; // 只有第一次作答計分，答錯可以重算
+    if (!ok) {
+      const liters = f.bottles * BOTTLE + f.drums * DRUM;
+      return feedback(false, ++tries > 1 ? `算式是 ${f.formula}，再按一次看看。`
+        : f.law.unit === "kg" && Math.abs(v - liters) < 0.1 ? `${liters} 是公升，還要乘上比重才是公斤。`
+          : f.bottles && f.drums ? "瓶裝和鐵桶要分開乘，再加起來。" : "用每個的容量乘上數量，再算一次。");
+    }
+    feedback(true, `${f.formula} = ${f.text}`);
+  } else {
+    if (choice === undefined) { $("judge-note").textContent = "先選一個答案。"; return; }
+    const right = part === "group" ? f.law.group - 1 : +f.over;
+    a[part] = choice === right;
+    for (const b of $("judge-body").querySelectorAll("[data-choice]")) {
+      b.classList.toggle("right", +b.dataset.choice === right);
+      b.classList.toggle("wrong", +b.dataset.choice === choice && choice !== right);
+    }
+    feedback(a[part], part === "group" ? `${c.name}是第${GROUPS[right]}類。${c.why}`
+      : `現有 ${f.text}，管制量 ${f.law.limit} ${f.law.unit}，${f.over ? "超過" : "沒有超過"}。`);
   }
-  const a = answers[c.id], mark = ok => ok ? '<b class="good">答對</b>' : '<b class="miss">答錯</b>';
-  $("feedback").innerHTML = `<p>${mark(a.group)}　${c.name}是第${GROUPS[right.group - 1]}類。${c.why}</p>
-    <p>${mark(a.over)}　現有 ${f.text}，管制量 ${f.law.limit} ${f.law.unit}，${f.over ? "超過" : "沒有超過"}。</p>`;
-  $("feedback").hidden = false;
-  $("judge-ok").textContent = CHEMS[step] ? "下一種" : "看結果";
-  $("feedback").scrollIntoView({ block: "nearest" });
+  judged = true;
+  $("judge-ok").textContent = n < 2 ? "下一步" : CHEMS[step] ? "下一種" : "看結果";
 }
 
 function showResult() {
   const all = CHEMS.map(c => ({ c, f: facts(c), a: answers[c.id] }));
-  const score = all.reduce((n, { a }) => n + a.group + a.over, 0), total = all.reduce((sum, { f }) => sum + f.ratio, 0);
+  const score = all.reduce((n, { a }) => n + a.group + a.amount + a.over, 0), total = all.reduce((sum, { f }) => sum + f.ratio, 0);
   const cell = (ok, text) => `<td class="${ok ? "good" : "miss"}">${ok ? "✓" : "✗"} ${text}</td>`;
-  $("score").textContent = `答對 ${score} / ${CHEMS.length * 2} 題`;
+  $("score").textContent = `答對 ${score} / ${CHEMS.length * 3} 題`;
   $("rows").innerHTML = all.map(({ c, f, a }) => `<tr><td>${c.name}</td>${cell(a.group, "第" + GROUPS[f.law.group - 1] + "類")}
-    <td>${f.text}</td><td>${f.law.limit} ${f.law.unit}</td>${cell(a.over, f.over ? "超過" : "沒超過")}</tr>`).join("");
+    ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${cell(a.over, f.over ? "超過" : "沒超過")}</tr>`).join("");
   $("total").textContent = `法規規定，存放兩種以上時要把各自的「數量 ÷ 管制量」加總。這裡加總是 ${total.toFixed(2)} 倍，${total > 1 ? "大於 1，整體已達管制量以上" : "沒有大於 1，整體未達管制量"}。`;
   $("result").showModal();
   $("result-scroll").scrollTop = 0;
