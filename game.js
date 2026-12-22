@@ -1,7 +1,7 @@
 "use strict";
 // ===== 想改內容改這裡 =====
 const BOTTLE = 4, DRUM = 200; // 每瓶、每桶的公升數
-// 法定管制量：公共危險物品及可燃性高壓氣體製造儲存處理場所設置標準暨安全管理辦法（113.07.16 修正）附表一
+// 管制量：經濟部「工廠危險物品申報辦法」（113.04.24 修正）附表一。group 是申報表（附表二）的範圍代碼
 const LAW = {
   alcohol: { group: 4, name: "酒精類", limit: 400, unit: "L" },
   petro1w: { group: 4, name: "第一石油類（水溶性）", limit: 400, unit: "L" },
@@ -34,21 +34,20 @@ const SHOTS = { room: [-0.1, 0, 2.7, 2.2], rack: [0.1, 0, 1.75, 1.08], drums: [-
 // ==========================
 
 const $ = id => document.getElementById(id);
-const GROUPS = ["一", "二", "三", "四", "五", "六"];
-// 查表用：類別名稱出自第 3 條，危害碼是 SDS 上常見的對應
+// 查表用：依範圍代碼 1 到 6 排列，名稱出自第 2 條和附表二，危害碼是 SDS 上常見的對應
 const GROUP_TABLE = [
   ["氧化性固體", "固體，H271、H272"],
   ["易燃固體", "固體，H228"],
   ["發火性液體、發火性固體及禁水性物質", "H250、H260、H261"],
-  ["易燃液體及可燃液體", "液體，H224、H225、H226，有閃火點"],
+  ["易燃液體", "液體，H224、H225、H226，有閃火點"],
   ["自反應物質及有機過氧化物", "H240、H241、H242"],
   ["氧化性液體", "液體，H271、H272"],
 ];
 const LIMIT_TABLE = [
-  ["第四類", "第一石油類（閃火點未達 21 °C），非水溶性", "200 L"],
-  ["第四類", "第一石油類（閃火點未達 21 °C），水溶性", "400 L"],
-  ["第四類", "酒精類（碳原子數 1 到 3 的醇）", "400 L"],
-  ["第六類", "過氧化氫", "300 kg"],
+  ["4 易燃液體", "第一石油類（丙酮、汽油等，閃火點未達 21 °C），非水溶性", "200 L"],
+  ["4 易燃液體", "第一石油類（丙酮、汽油等，閃火點未達 21 °C），水溶性", "400 L"],
+  ["4 易燃液體", "酒精類（碳原子數 1 到 3 的醇）", "400 L"],
+  ["6 氧化性液體", "過氧化氫", "300 kg"],
 ];
 const items = [
   ...CHEMS.flatMap(c => c.bottles.map(name => ({ name, chem: c, view: "rack", liters: BOTTLE }))),
@@ -70,7 +69,7 @@ function facts(c) {
   const bottles = list.filter(x => x.liters === BOTTLE).length, drums = list.length - bottles;
   const sum = [bottles && `${BOTTLE} × ${bottles}`, drums && `${DRUM} × ${drums}`].filter(Boolean).join(" + ");
   const formula = law.unit === "kg" ? `${bottles && drums ? `(${sum})` : sum} × ${density}` : sum;
-  return { law, density, amount, bottles, drums, formula, ratio: amount / law.limit, over: amount > law.limit, text: `${+amount.toFixed(2)} ${law.unit}` };
+  return { law, density, amount, bottles, drums, formula, over: amount > law.limit, text: `${+amount.toFixed(2)} ${law.unit}` };
 }
 
 // ---- 點選區：透明按鈕蓋在 3D 物件上，滑鼠、觸控、鍵盤都能用
@@ -170,7 +169,7 @@ function press(key) {
 // 點題目裡的數字：直接帶進計算機，取代正在打的那個數字
 const pressNumber = n => { if (fresh) { expr = ""; fresh = false; } expr = expr.replace(/[\d.]+$/, ""); press(n); };
 
-// ---- 判斷題三步：第幾類 → 算現有量 → 有沒有超過管制量
+// ---- 判斷題三步：範圍代碼 → 算現有量 → 有沒有超過管制量
 const PARTS = ["group", "amount", "over"];
 let part, choice, judged, tries;
 const choices = (list, cls = "") => `<div class="choices ${cls}" role="group">${list.map((s, i) => `<button type="button" data-choice="${i}" aria-pressed="false">${s}</button>`).join("")}</div>`;
@@ -187,21 +186,21 @@ function showPart(n) {
   const c = target(), f = facts(c), num = (n, word) => `<button type="button" class="num-chip" data-num="${n}" aria-label="輸入 ${n}">${n}</button> ${word}`;
   part = PARTS[n]; choice = undefined; judged = false; tries = 0; expr = ""; fresh = false;
   $("judge-part").textContent = `第 ${n + 1} 步，共 3 步`;
-  $("judge-body").innerHTML = part === "group" ? `<h3>它屬於公共危險物品的第幾類？</h3>
-      <p class="sub">先看 SDS 的危害碼和外觀，再查分類表。</p>
-      ${lookup("查分類表", ["類別", "名稱", "SDS 線索"], GROUP_TABLE.map((r, i) => ["第" + GROUPS[i] + "類", ...r]))}
-      ${choices(GROUPS.map(g => `第${g}類`), "three")}`
+  $("judge-body").innerHTML = part === "group" ? `<h3>申報表的「範圍代碼」要填幾號？</h3>
+      <p class="sub">先看 SDS 的危害碼和外觀，再查範圍代碼表。</p>
+      ${lookup("查範圍代碼表", ["代碼", "範圍", "SDS 線索"], GROUP_TABLE.map((r, i) => [i + 1, ...r]))}
+      ${choices(GROUP_TABLE.map((r, i) => `代碼 ${i + 1}`), "three")}`
     : part === "amount" ? `<h3>現有量一共是多少${f.law.unit === "kg" ? "公斤" : "公升"}？</h3>
       <div class="calc-wrap"><div class="given"><p class="sub">數字可以直接點，會帶進計算機。</p>
         ${f.bottles ? `<p>瓶裝：每瓶 ${num(BOTTLE, "L")}，${num(f.bottles, "瓶")}</p>` : ""}
         ${f.drums ? `<p>鐵桶：每桶 ${num(DRUM, "L")}，${num(f.drums, "桶")}</p>` : ""}
-        ${f.law.unit === "kg" ? `<p>比重：${num(f.density, "")}</p><p class="sub">第六類用公斤算，公斤 = 公升 × 比重。</p>` : ""}</div>
+        ${f.law.unit === "kg" ? `<p>比重：${num(f.density, "")}</p><p class="sub">氧化性液體用公斤算，公斤 = 公升 × 比重。</p>` : ""}</div>
       <div class="calc"><output id="calc-screen"><small id="calc-past"></small><span id="calc-now">0</span></output>
         ${[..."789÷456×123−0.=+"].map(k => `<button type="button" data-key="${k}"${/\d|\./.test(k) ? "" : ' class="op"'}>${k}</button>`).join("")}
         <button type="button" data-key="C" class="half">清除</button><button type="button" data-key="⌫" class="half">退格</button></div></div>`
     : `<h3>有沒有超過這一種的管制量？</h3>
       <p>${c.name}現有 <b class="amount">${f.text}</b>${c.clue ? `。${c.clue}` : ""}</p>
-      ${lookup("查管制量表", ["類別", "名稱", "管制量"], LIMIT_TABLE)}
+      ${lookup("查管制量表", ["範圍", "種類", "管制量"], LIMIT_TABLE)}
       ${choices(["沒有超過", "超過"])}`;
   $("feedback").hidden = true;
   $("judge-note").textContent = "";
@@ -264,7 +263,7 @@ function submitJudge() {
       b.classList.toggle("right", +b.dataset.choice === right);
       b.classList.toggle("wrong", +b.dataset.choice === choice && choice !== right);
     }
-    feedback(a[part], part === "group" ? `${c.name}是第${GROUPS[right]}類。${c.why}`
+    feedback(a[part], part === "group" ? `${c.name}的範圍代碼是 ${right + 1}，${GROUP_TABLE[right][0]}。${c.why}`
       : `現有 ${f.text}，管制量 ${f.law.limit} ${f.law.unit}，${f.over ? "超過" : "沒有超過"}。`);
   }
   judged = true;
@@ -273,15 +272,14 @@ function submitJudge() {
 
 function showResult() {
   const all = CHEMS.map(c => ({ c, f: facts(c), a: answers[c.id] }));
-  const score = all.reduce((n, { a }) => n + a.group + a.amount + a.over, 0), total = all.reduce((sum, { f }) => sum + f.ratio, 0);
+  const score = all.reduce((n, { a }) => n + a.group + a.amount + a.over, 0);
   const cell = (ok, text) => `<td class="${ok ? "good" : "miss"}">${ok ? "✓" : "✗"} ${text}</td>`;
   $("score").textContent = `答對 ${score} / ${CHEMS.length * 3} 題`;
-  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.group, "第" + GROUPS[f.law.group - 1] + "類")}
+  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.group, "代碼 " + f.law.group)}
     ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${f.over ? `<td><span class="${a.over ? "good" : "miss"}">${a.over ? "✓" : "✗"}</span> <b class="over">⚠ 超過</b></td>` : cell(a.over, "沒超過")}</tr>`).join("");
   const over = all.filter(({ f }) => f.over);
   $("warn").hidden = !over.length;
   $("warn").innerHTML = `<h3>⚠ 警告：要申報</h3><p><b>${over.map(({ c, f }) => `${c.name} ${f.text}`).join("、")}</b>，超過管制量。</p><p>工廠要在達到管制量的次日起 <b>10 日內</b>，向縣市主管機關申報。</p>`;
-  $("total").textContent = `法規規定，存放兩種以上時要把各自的「數量 ÷ 管制量」加總。這裡加總是 ${total.toFixed(2)} 倍，${total > 1 ? "大於 1，整體已達管制量以上" : "沒有大於 1，整體未達管制量"}。`;
   finishLevel(1);
   $("result").showModal();
   $("result-scroll").scrollTop = 0;

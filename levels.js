@@ -18,7 +18,7 @@ const chemOf = id => CHEMS.find(c => c.id === id);
 const codesAt = place => CODES.filter(([, id]) => itemsOf(chemOf(id)).some(x => x.view === place)).map(([code]) => code);
 
 const LEVELS = [
-  { name: "現場清點", text: "看文件、清點、判斷第幾類和有沒有超過管制量" },
+  { name: "現場清點", text: "看文件、清點、判斷範圍代碼和有沒有超過管制量" },
   { name: "圖面找缺失", text: "找出配置圖缺少什麼，補上去" },
 ];
 const KEY = "finished";

@@ -86,7 +86,7 @@ dialog footer { display:flex; justify-content:flex-end; gap:10px; padding:12px 2
 #result .over-row td { background:#e0312f2e; } .over { padding:2px 7px; border-radius:6px; background:#d92d20; color:#fff; }
 #warn { margin:14px 0; padding:12px 14px; border:2px solid #f0554a; border-radius:10px; background:#e0312f2e; } #warn h3 { margin:0 0 4px; color:#ff9384; font-size:18px; } #warn p { margin:4px 0 0; }
 #result tr > :first-child { text-align:left; }
-#total { margin-top:14px; } .card .source { margin-top:14px; font-size:13px; color:var(--muted); }
+.card .source { margin-top:14px; font-size:13px; color:var(--muted); }
 #views { position:absolute; z-index:1; top:10px; left:max(10px,env(safe-area-inset-left)); display:flex; }
 #views button { background:#1b2023d9; } #views button:first-child { border-radius:10px 0 0 10px; } #views button:last-child { border-radius:0 10px 10px 0; border-left:0; }
 #views button[aria-pressed=true] { background:var(--amber); color:#111; font-weight:700; }
@@ -100,7 +100,7 @@ dialog footer { display:flex; justify-content:flex-end; gap:10px; padding:12px 2
 .law table { width:100%; margin-top:8px; border-collapse:collapse; }
 .law caption { text-align:left; color:var(--muted); font-size:14px; }
 .law th,.law td { padding:8px 10px 8px 0; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
-.law th,.law td:not(:nth-child(2)) { white-space:nowrap; }
+.law table { table-layout:fixed; } .law th:first-child { width:5.5em; } .law th:last-child { width:8.5em; }
 .law .note { margin-top:20px; } .law a { color:#7db7ff; }
 
 #levels { position:absolute; z-index:1; left:max(10px,env(safe-area-inset-left)); bottom:calc(12px + env(safe-area-inset-bottom)); background:#1b2023d9; }
