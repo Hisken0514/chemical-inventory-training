@@ -247,21 +247,32 @@ async function loadScene(canvas, showBottles, drums) {
   gl.clearColor(0.08, 0.09, 0.1, 1);
 
   // shot = [左, 下, 右, 上]：一定要拍到的範圍（畫面上的左右，公尺），依畫面比例向外補滿
-  let view, D, eX, cx, cy, W, H;
   // zoom = 放大倍率與偏移（s 倍，x、y 是佔原畫面的比例，y 向上）
-  function aim(name, shot, zoom) {
-    view = VIEWS[name]; D = (view.plane - view.eye[2]) * view.dir; eX = view.eye[0] * view.dir;
-    const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
-    cx = (shot[0] + shot[2]) / 2; cy = (shot[1] + shot[3]) / 2;
-    H = Math.max(shot[3] - shot[1], (shot[2] - shot[0]) / aspect); W = H * aspect;
+  function lens(name, shot, zoom) {
+    const v = VIEWS[name], aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+    const H = Math.max(shot[3] - shot[1], (shot[2] - shot[0]) / aspect), W = H * aspect;
     // 最多放大到畫面短邊只剩 15 公分，標籤剛好佔滿
     zoom.max = Math.min(W, H) / 0.15;
-    cx += zoom.x * W; cy += zoom.y * H; W /= zoom.s; H /= zoom.s;
+    const cx = (shot[0] + shot[2]) / 2 + zoom.x * W, cy = (shot[1] + shot[3]) / 2 + zoom.y * H;
+    // ox、oy 是鏡頭相對畫面中心的平移；yaw 0 面向置物架，-π 面向鐵桶區
+    return { eye: v.eye, yaw: v.dir > 0 ? 0 : -Math.PI, D: (v.plane - v.eye[2]) * v.dir, ox: v.eye[0] * v.dir - cx, oy: v.eye[1] - cy, W: W / zoom.s, H: H / zoom.s };
+  }
+  let view, cam;
+  function aim(name, shot, zoom) { view = VIEWS[name]; cam = lens(name, shot, zoom); }
+  // 轉身：from、to 是兩個畫面的 [name, shot, zoom]，t 從 0 到 1。人走到房間中間再轉過去
+  function turn(from, to, t) {
+    const a = lens(...from), b = lens(...to), mix = (p, q) => p + (q - p) * t, wide = Math.sin(Math.PI * t) ** 2;
+    cam = { eye: a.eye.map((v, i) => mix(v, b.eye[i])) };
+    for (const k of ["yaw", "D", "ox", "oy", "H"]) cam[k] = mix(a[k], b[k]);
+    // 轉到一半時視野放寬，看得到旁邊的牆，也比較不暈
+    cam.H += (Math.max(cam.H, cam.D * 1.1) - cam.H) * wide;
+    cam.ox *= 1 - wide; cam.oy *= 1 - wide;
+    cam.W = cam.H * a.W / a.H;
   }
   // 世界座標 → 畫面百分比
   const project = (x, y, z) => {
-    const s = D / ((z - view.eye[2]) * view.dir);
-    return [50 + ((x * view.dir - eX) * s + eX - cx) / W * 100, 50 - ((y - view.eye[1]) * s + view.eye[1] - cy) / H * 100];
+    const { eye, D, ox, oy, W, H } = cam, s = D / ((z - eye[2]) * view.dir);
+    return [50 + ((x - eye[0]) * view.dir * s + ox) / W * 100, 50 - ((y - eye[1]) * s + oy) / H * 100];
   };
   const rect = name => {
     const [x0, y0, x1, y1, z0, z1] = boxes[name], z = view.dir > 0 ? z0 : z1;
@@ -273,13 +284,15 @@ async function loadScene(canvas, showBottles, drums) {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const pw = Math.round(canvas.clientWidth * dpr), ph = Math.round(canvas.clientHeight * dpr);
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
-    const [ex, ey, ez] = view.eye, s = view.dir, n = 0.1, f = 12, A = (f + n) / (f - n);
-    const m0 = 2 * D / W * s, m5 = 2 * D / H, m8 = 2 * (eX - cx) / W * s, m9 = 2 * (ey - cy) / H * s;
-    gl.uniform3fv(main.u("uEye"), view.eye);
+    const { eye: [ex, ey, ez], yaw, D, ox, oy, W, H } = cam, n = 0.1, f = 12, A = (f + n) / (f - n);
+    // 前方 (fx, fz)、右方 (fz, -fx)
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const x0 = 2 * (fz * D + ox * fx) / W, z0 = 2 * (-fx * D + ox * fz) / W, y1 = 2 * D / H, x1 = 2 * oy * fx / H, z1 = 2 * oy * fz / H, d = fx * ex + fz * ez;
+    gl.uniform3fv(main.u("uEye"), cam.eye);
     gl.viewport(0, 0, pw, ph);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(main.u("uVP"), false, [m0, 0, 0, 0, 0, m5, 0, 0, m8, m9, A * s, s,
-      -ex * m0 - ez * m8, -ey * m5 - ez * m9, -A * s * ez - 2 * f * n / (f - n), -s * ez]);
+    gl.uniformMatrix4fv(main.u("uVP"), false, [x0, x1, A * fx, fx, 0, y1, 0, 0, z0, z1, A * fz, fz,
+      -ex * x0 - ez * z0, -ex * x1 - ey * y1 - ez * z1, -A * d - 2 * f * n / (f - n), -d]);
     gl.uniform3fv(main.u("uHlColor"), color);
     let last = -1;
     for (const { start, count, mat: id, name, m: model } of parts) {
@@ -300,5 +313,5 @@ async function loadScene(canvas, showBottles, drums) {
     }
   }
   canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); location.reload(); });
-  return { aim, rect, render };
+  return { aim, turn, rect, render };
 }

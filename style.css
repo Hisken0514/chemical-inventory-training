@@ -28,6 +28,7 @@ main { flex:1; min-height:0; display:flex; }
 #stage { touch-action:none; position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; user-select:none; -webkit-user-select:none; }
 #c { position:absolute; inset:0; width:100%; height:100%; display:block; }
 #load { position:absolute; inset:0; display:grid; place-items:center; padding:20px; text-align:center; background:var(--bg); }
+#spots.turning { visibility:hidden; }
 .spot { position:absolute; min-height:0; padding:0; background:none; border:3px solid transparent; border-radius:8px; }
 .spot:hover { background:none; }
 @media (hover:hover) { .spot:hover { border-color:#fff; } }
