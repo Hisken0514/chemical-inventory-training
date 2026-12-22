@@ -25,11 +25,7 @@ const LAW_DOC = `
   <p class="point">每一種先除以自己的管制量，再全部加起來。</p>
   <blockquote><b>附表一 附註二</b>儲存公共危險物品種類在二種以上時，計算其是否達管制量之方法，應以<mark>各該公共危險物品數量除以其管制量，所得商數之和如大於一時，則儲存總量即達管制量以上</mark>。</blockquote>
 
-  <h3>達到管制量會怎樣？</h3>
-  <p class="point">要設置專用的儲存場所。</p>
-  <blockquote><b>第 20 條</b>儲存六類物品<mark>達管制量以上者，應依其性質設置儲存場所儲存</mark>。</blockquote>
-
-  <p class="note">「六類物品」是法規用語，指第一類到第六類公共危險物品。<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0120025" target="_blank" rel="noopener">在全國法規資料庫看完整條文</a></p>
+  <p class="note"><a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0120025" target="_blank" rel="noopener">在全國法規資料庫看完整條文</a></p>
 </div>`;
 
 // 第 2 關的法規原文（節錄），<mark> 是螢光重點

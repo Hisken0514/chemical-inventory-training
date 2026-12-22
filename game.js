@@ -276,8 +276,11 @@ function showResult() {
   const score = all.reduce((n, { a }) => n + a.group + a.amount + a.over, 0), total = all.reduce((sum, { f }) => sum + f.ratio, 0);
   const cell = (ok, text) => `<td class="${ok ? "good" : "miss"}">${ok ? "✓" : "✗"} ${text}</td>`;
   $("score").textContent = `答對 ${score} / ${CHEMS.length * 3} 題`;
-  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr><td>${c.name}</td>${cell(a.group, "第" + GROUPS[f.law.group - 1] + "類")}
-    ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${cell(a.over, f.over ? "超過" : "沒超過")}</tr>`).join("");
+  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.group, "第" + GROUPS[f.law.group - 1] + "類")}
+    ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${f.over ? `<td><span class="${a.over ? "good" : "miss"}">${a.over ? "✓" : "✗"}</span> <b class="over">⚠ 超過</b></td>` : cell(a.over, "沒超過")}</tr>`).join("");
+  const over = all.filter(({ f }) => f.over);
+  $("warn").hidden = !over.length;
+  $("warn").innerHTML = `<h3>⚠ 警告：要申報</h3><p><b>${over.map(({ c, f }) => `${c.name} ${f.text}`).join("、")}</b>，超過管制量。</p><p>工廠要在達到管制量的次日起 <b>10 日內</b>，向縣市主管機關申報。</p>`;
   $("total").textContent = `法規規定，存放兩種以上時要把各自的「數量 ÷ 管制量」加總。這裡加總是 ${total.toFixed(2)} 倍，${total > 1 ? "大於 1，整體已達管制量以上" : "沒有大於 1，整體未達管制量"}。`;
   finishLevel(1);
   $("result").showModal();

@@ -83,6 +83,8 @@ dialog footer { display:flex; justify-content:flex-end; gap:10px; padding:12px 2
 .wide { overflow-x:auto; margin-top:12px; }
 #result table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
 #result th,#result td { padding:8px 4px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+#result .over-row td { background:#e0312f2e; } .over { padding:2px 7px; border-radius:6px; background:#d92d20; color:#fff; }
+#warn { margin:14px 0; padding:12px 14px; border:2px solid #f0554a; border-radius:10px; background:#e0312f2e; } #warn h3 { margin:0 0 4px; color:#ff9384; font-size:18px; } #warn p { margin:4px 0 0; }
 #result tr > :first-child { text-align:left; }
 #total { margin-top:14px; } .card .source { margin-top:14px; font-size:13px; color:var(--muted); }
 #views { position:absolute; z-index:1; top:10px; left:max(10px,env(safe-area-inset-left)); display:flex; }
