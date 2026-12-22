@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15181a">
+<title>化學品清點訓練</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <ol id="steps"></ol>
+  <div aria-live="polite"><h1 id="goal-title"></h1><p id="goal-text"></p></div>
+  <div id="tools" hidden>
+    <output id="tally"></output>
+    <button id="reread" type="button">看文件</button>
+    <button id="hint" type="button">提示</button>
+    <button id="confirm" type="button" class="primary">數好了</button>
+  </div>
+</header>
+
+<main>
+  <div id="stage">
+    <canvas id="c" aria-hidden="true"></canvas>
+    <div id="spots" role="group" aria-label="化學品儲藏室" hidden></div>
+    <div id="tags" aria-hidden="true"></div>
+    <p id="load">載入場景中…</p>
+    <p id="message" role="status"></p>
+  </div>
+  <aside id="review" aria-labelledby="review-title" hidden>
+    <h2 id="review-title">2 項存放缺失</h2>
+    <div class="switch"><button id="before" type="button">改善前</button><button id="after" type="button">改善後</button></div>
+    <ol id="findings"></ol>
+    <p class="source">架上 7 瓶未達管制量，第 46-2 條還沒有直接適用，這兩項缺失是依安全資料表判定。</p>
+    <div class="row"><button id="lawagain" type="button">看法規</button><button id="again" type="button" class="primary">再練習一次</button></div>
+  </aside>
+</main>
+
+
+<dialog id="doc" aria-labelledby="doc-name">
+  <nav id="tabs" aria-label="文件"></nav>
+  <article id="doc-body" tabindex="-1"></article>
+  <footer><button id="doc-close" type="button">關閉</button><button id="doc-next" type="button" class="primary"></button></footer>
+</dialog>
+
+<dialog id="result" aria-labelledby="result-title">
+  <div class="scroll" tabindex="-1" autofocus>
+    <h2 id="result-title">清點完成</h2>
+    <section id="verdict"><h3 id="verdict-title"></h3><p id="verdict-text"></p></section>
+    <table><thead><tr><th>類別</th><th>現有量</th><th>管制量</th><th>倍數</th></tr></thead><tbody id="law-rows"></tbody><tfoot id="law-total"></tfoot></table>
+    <div id="mixed"><b>存放方式有缺失</b><ol id="missing"></ol></div>
+    <h3>清點結果</h3>
+    <table><thead><tr><th>化學品</th><th>數量</th><th>容量</th></tr></thead><tbody id="rows"></tbody><tfoot id="total"></tfoot></table>
+    <p class="source">依據「公共危險物品及可燃性高壓氣體製造儲存處理場所設置標準暨安全管理辦法」（113 年 7 月 16 日修正）附表一。只判斷這座架子的儲存量，供教學示範使用。</p>
+  </div>
+  <footer><button id="readlaw" type="button">看法規</button><button id="restart" type="button" class="primary">再練習一次</button><button id="toreview" type="button" class="primary">看缺失與改善</button></footer>
+</dialog>
+
+<script src="scene.js"></script>
+<script src="law.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
