@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#15181a">
 <title>化學品清點訓練</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header>
@@ -25,6 +29,7 @@
     <canvas id="c" aria-hidden="true"></canvas>
     <div id="spots" role="group" aria-label="化學品儲藏室" hidden></div>
     <div id="tags" aria-hidden="true"></div>
+    <button id="full" type="button" hidden>全螢幕</button>
     <p id="load">載入場景中…</p>
     <p id="message" role="status"></p>
   </div>
@@ -57,8 +62,15 @@
   <footer><button id="readlaw" type="button">看法規</button><button id="restart" type="button" class="primary">再練習一次</button><button id="toreview" type="button" class="primary">看缺失與改善</button></footer>
 </dialog>
 
-<script src="scene.js"></script>
-<script src="law.js"></script>
-<script src="game.js"></script>
+<dialog id="fullhelp" aria-labelledby="fulltitle">
+  <div class="scroll"><h2 id="fulltitle">這個瀏覽器不能直接全螢幕</h2><ol id="fullsteps"></ol></div>
+  <footer><button id="fullok" type="button" class="primary">知道了</button></footer>
+</dialog>
+
+<!-- 更新檔案時把 v 加 1，手機才不會拿到舊快取 -->
+<script src="scene.js?v=2"></script>
+<script src="law.js?v=2"></script>
+<script src="game.js?v=2"></script>
+<script src="fullscreen.js?v=2"></script>
 </body>
 </html>
