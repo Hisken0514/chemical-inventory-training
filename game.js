@@ -144,17 +144,22 @@ function calc(text) {
   }
   return +(sum + term).toFixed(6);
 }
+let calcBox, calcNote;
+const CALC_HTML = `<div class="calc"><output class="calc-screen"><small class="calc-past"></small><span class="calc-now">0</span></output>
+  ${[..."789÷456×123−0.=+"].map(k => `<button type="button" data-key="${k}"${/\d|\./.test(k) ? "" : ' class="op"'}>${k}</button>`).join("")}
+  <button type="button" data-key="C" class="half">清除</button><button type="button" data-key="⌫" class="half">退格</button></div>`;
+const calcReset = (box, note) => { calcBox = box; calcNote = note; expr = ""; fresh = false; };
 let expr = "", fresh = false; // fresh：剛按過等號，再按數字就重新開始
 function press(key) {
   const last = expr.slice(-1), op = /[+−×÷]/;
-  $("judge-note").textContent = "";
-  if (key === "C") { expr = ""; $("calc-past").textContent = ""; }
+  calcNote("");
+  if (key === "C") { expr = ""; calcBox.querySelector(".calc-past").textContent = ""; }
   else if (key === "⌫") expr = expr.slice(0, -1);
   else if (key === "=") {
     const v = calc(expr);
-    if (!Number.isFinite(v)) { $("judge-note").textContent = "算式還沒完成。"; return; }
+    if (!Number.isFinite(v)) { calcNote("算式還沒完成。"); return; }
     // 負數不能再接著算，直接留在畫面上
-    $("calc-past").textContent = expr + " ="; expr = String(v).replace("-", "−");
+    calcBox.querySelector(".calc-past").textContent = expr + " ="; expr = String(v).replace("-", "−");
   } else if (op.test(key)) {
     if (!expr) return;
     expr = (op.test(last) ? expr.slice(0, -1) : expr) + key;
@@ -165,7 +170,7 @@ function press(key) {
     if (expr.length < 24) expr += key;
   }
   fresh = key === "=";
-  $("calc-now").textContent = expr || "0";
+  calcBox.querySelector(".calc-now").textContent = expr || "0";
 }
 // 點題目裡的數字：直接帶進計算機，取代正在打的那個數字
 const pressNumber = n => { if (fresh) { expr = ""; fresh = false; } expr = expr.replace(/[\d.]+$/, ""); press(n); };
@@ -174,7 +179,7 @@ const pressNumber = n => { if (fresh) { expr = ""; fresh = false; } expr = expr.
 const PARTS = ["group", "amount", "over"];
 let part, choice, judged, tries;
 const choices = (list, cls = "") => `<div class="choices ${cls}" role="group">${list.map((s, i) => `<button type="button" data-choice="${i}" aria-pressed="false">${s}</button>`).join("")}</div>`;
-const lookup = (title, head, rows) => `<details class="lookup"><summary>${title}</summary><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></details>`;
+const lookup = (title, head, rows) => `<details class="lookup${title.includes("管制量") ? " limits" : ""}"><summary>${title}</summary><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></details>`;
 
 function openJudge(c) {
   answers[c.id] = {};
@@ -185,7 +190,8 @@ function openJudge(c) {
 
 function showPart(n) {
   const c = target(), f = facts(c), num = (n, word) => `<button type="button" class="num-chip" data-num="${n}" aria-label="輸入 ${n}">${n}</button> ${word}`;
-  part = PARTS[n]; choice = undefined; judged = false; tries = 0; expr = ""; fresh = false;
+  part = PARTS[n]; choice = undefined; judged = false; tries = 0;
+  calcReset($("judge-body"), text => ($("judge-note").textContent = text));
   $("judge-part").textContent = `第 ${n + 1} 步，共 3 步`;
   $("judge-body").innerHTML = part === "group" ? `<h3>它屬於公共危險物品的第幾類？</h3>
       <p class="sub">先看 SDS 的危害碼和外觀，再查分類表。</p>
@@ -196,9 +202,7 @@ function showPart(n) {
         ${f.bottles ? `<p>瓶裝：每瓶 ${num(BOTTLE, "L")}，${num(f.bottles, "瓶")}</p>` : ""}
         ${f.drums ? `<p>鐵桶：每桶 ${num(DRUM, "L")}，${num(f.drums, "桶")}</p>` : ""}
         ${f.law.unit === "kg" ? `<p>比重：${num(f.density, "")}</p><p class="sub">第六類用公斤算，公斤 = 公升 × 比重。</p>` : ""}</div>
-      <div class="calc"><output id="calc-screen"><small id="calc-past"></small><span id="calc-now">0</span></output>
-        ${[..."789÷456×123−0.=+"].map(k => `<button type="button" data-key="${k}"${/\d|\./.test(k) ? "" : ' class="op"'}>${k}</button>`).join("")}
-        <button type="button" data-key="C" class="half">清除</button><button type="button" data-key="⌫" class="half">退格</button></div></div>`
+      ${CALC_HTML}</div>`
     : `<h3>有沒有超過這一種的管制量？</h3>
       <p>${c.name}現有 <b class="amount">${f.text}</b>${c.clue ? `。${c.clue}` : ""}</p>
       ${lookup("查管制量表", ["類別", "名稱", "管制量"], LIMIT_TABLE)}
@@ -218,13 +222,14 @@ $("judge-body").onclick = e => {
   for (const x of b.parentNode.children) x.setAttribute("aria-pressed", x === b);
   $("judge-note").textContent = "";
 };
-$("judge").addEventListener("keydown", e => {
-  if (part !== "amount" || judged || e.ctrlKey || e.metaKey || e.altKey) return;
+function calcKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = { "*": "×", "/": "÷", "-": "−", Backspace: "⌫", Delete: "C" }[e.key] || e.key;
   if (!/^[\d.+−×÷=⌫C]$/.test(key)) return;
   e.preventDefault();
   press(key);
-});
+}
+$("judge").addEventListener("keydown", e => { if (part === "amount" && !judged) calcKey(e); });
 
 function feedback(ok, text) {
   $("feedback").innerHTML = `<p><b class="${ok ? "good" : "miss"}">${ok ? "答對" : "答錯"}</b>　${text}</p>`;
@@ -279,6 +284,7 @@ function showResult() {
   $("rows").innerHTML = all.map(({ c, f, a }) => `<tr><td>${c.name}</td>${cell(a.group, "第" + GROUPS[f.law.group - 1] + "類")}
     ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${cell(a.over, f.over ? "超過" : "沒超過")}</tr>`).join("");
   $("total").textContent = `法規規定，存放兩種以上時要把各自的「數量 ÷ 管制量」加總。這裡加總是 ${total.toFixed(2)} 倍，${total > 1 ? "大於 1，整體已達管制量以上" : "沒有大於 1，整體未達管制量"}。`;
+  finishLevel(1);
   $("result").showModal();
   $("result-scroll").scrollTop = 0;
 }
@@ -443,5 +449,6 @@ update();
     items.filter(x => x.view === "drums").map(x => ({ name: x.name, label: sheet[x.chem.id].label, color: x.chem.drumColor })));
   $("load").hidden = true;
   $("spots").hidden = false;
+  openMenu();
   requestAnimationFrame(loop);
 })().catch(e => { $("load").textContent = "無法啟動：" + e.message; console.error(e); });
