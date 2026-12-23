@@ -49,7 +49,13 @@ function passLevel(id) {
   try { localStorage.setItem(KEY, JSON.stringify(passed)); } catch { /* 同上 */ }
 }
 
-function openMenu() {
+// last：剛通關時傳入那一關的結果視窗，讓玩家可以回去看
+let lastResult;
+const allPassed = () => LEVELS.every(l => passed[l.id]);
+function openMenu(last) {
+  lastResult = typeof last === "string" ? last : undefined;
+  $("menu-clear").hidden = !allPassed();
+  $("menu-result").hidden = !lastResult;
   $("menu-list").innerHTML = LEVELS.map(({ id, name, text }) => `<li><button type="button" data-level="${id}"><b>${name}</b><span>${text}</span><i class="${passed[id] ? "good" : ""}">${passed[id] ? passText(true) : "還沒過關"}</i></button></li>`).join("");
   $("lv").close(); $("result").close();
   update(); // 從第 2 關回來，上方的文字要換回第 1 關
@@ -200,14 +206,13 @@ function tapZone(zone) {
   if (!asking.length) return putItem(adding, why);
   askPlace(`答對！${why}`);
 }
-// 過關時跳出通關提示，疊在結果畫面上面
+// 過關時跳出通關提示，疊在結果畫面上面；兩關都過了就直接回選關畫面，顯示通關完成
 let clearNext;
 function showClear(id, score) {
-  const i = LEVELS.findIndex(l => l.id === id), all = LEVELS.every(l => passed[l.id]), next = LEVELS[i + 1];
+  if (allPassed()) return openMenu(id === "map" ? "lv" : "result");
+  const i = LEVELS.findIndex(l => l.id === id), next = LEVELS[i + 1];
   $("clear-name").textContent = LEVELS[i].name;
   $("clear-score").textContent = score;
-  $("clear-all").hidden = !all;
-  $("clear-all").textContent = `${LEVELS.length} 關都通關了，訓練完成！`;
   $("clear-next").textContent = next ? "下一關" : "選關卡";
   clearNext = () => next ? openBrief(next.id) : openMenu();
   $("clear").showModal();
@@ -233,6 +238,7 @@ function showMapResult() {
 }
 
 // ---- 操作
+$("menu-result").onclick = () => { $("menu").close(); $(lastResult).showModal(); };
 $("clear-ok").onclick = () => $("clear").close();
 $("clear-next").onclick = () => { $("clear").close(); clearNext(); };
 $("menu-list").onclick = e => { const b = e.target.closest("button"); if (b) openBrief(b.dataset.level); };

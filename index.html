@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <header>
@@ -68,7 +68,8 @@
 
 
 <dialog id="menu" class="card" aria-labelledby="menu-title">
-  <div class="scroll"><h2 id="menu-title">化學品清點訓練</h2><button id="resume" type="button" class="primary" hidden></button><ol id="menu-list"></ol></div>
+  <div class="scroll"><h2 id="menu-title">化學品清點訓練</h2>
+    <div id="menu-clear" role="status" hidden><p class="clear-mark" aria-hidden="true">✓</p><div><h3>通關完成！</h3><p>兩關都過關了，訓練完成。</p></div><button id="menu-result" type="button">看剛才的結果</button></div><button id="resume" type="button" class="primary" hidden></button><ol id="menu-list"></ol></div>
   <footer><button id="menu-close" type="button">關閉</button></footer>
 </dialog>
 
@@ -96,7 +97,7 @@
 
 <!-- 過關時跳出來 -->
 <dialog id="clear" class="card" aria-labelledby="clear-title">
-  <div class="scroll" tabindex="-1" autofocus><p class="clear-mark" aria-hidden="true">✓</p><h2 id="clear-title">恭喜通關！</h2><p id="clear-name"></p><p id="clear-score" class="sub"></p><p id="clear-all" hidden></p></div>
+  <div class="scroll" tabindex="-1" autofocus><p class="clear-mark" aria-hidden="true">✓</p><h2 id="clear-title">恭喜通關！</h2><p id="clear-name"></p><p id="clear-score" class="sub"></p></div>
   <footer><button id="clear-ok" type="button">看結果</button><button id="clear-next" type="button" class="primary"></button></footer>
 </dialog>
 
@@ -111,10 +112,10 @@
 </dialog>
 
 <!-- 更新檔案時把 v 加 1，手機才不會拿到舊快取 -->
-<script src="scene.js?v=17"></script>
-<script src="law.js?v=17"></script>
-<script src="game.js?v=17"></script>
-<script src="levels.js?v=17"></script>
-<script src="fullscreen.js?v=17"></script>
+<script src="scene.js?v=18"></script>
+<script src="law.js?v=18"></script>
+<script src="game.js?v=18"></script>
+<script src="levels.js?v=18"></script>
+<script src="fullscreen.js?v=18"></script>
 </body>
 </html>
