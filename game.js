@@ -32,6 +32,8 @@ const CHEMS = [
 const DRUMS = ["acetone", "ipa", "acetone", "ethanol", "ipa", "acetone"];
 // 測驗：每種最多幾瓶（架上 16 個位置，3 種瓶裝，最多填 5）；瓶子和鐵桶各有幾個故意換成別種的顏色
 const MAX_BOTTLES = 4, TRAPS = 1;
+// 過關標準：第 1 關共 16 題（4 種 × 清點、類別、現有量、管制量），至少要答對幾題
+const PASS_SCORE = 12;
 // 取景範圍 [左, 下, 右, 上]，單位公尺。room 是看文件時的整面牆；rack、drums 會自動縮放到不被按鈕和標籤卡擋住
 const SHOTS = { room: [-0.1, 0, 2.7, 2.2], rack: [0.1, 0.06, 1.7, 0.93], drums: [-2.1, 0.16, 2.1, 1.18] };
 // ==========================
@@ -382,16 +384,16 @@ function submitJudge() {
   save();
 }
 
-const starText = n => "★".repeat(n) + "☆".repeat(3 - n);
+const passText = ok => ok ? "✓ 過關" : "✗ 沒過關";
 function showResult() {
   const all = CHEMS.map(c => ({ c, f: facts(c), a: answers[c.id] ?? {} })), total = CHEMS.length * SCORED.length;
   const score = all.reduce((n, { a }) => n + SCORED.filter(k => a[k]).length, 0);
-  const stars = score === total && !hints ? 3 : score >= total * 0.75 ? 2 : 1;
+  const pass = score >= PASS_SCORE;
   const cell = (ok, text) => `<td class="${ok ? "good" : "miss"}">${ok ? "✓" : "✗"} ${text}</td>`;
-  $("result-stars").textContent = starText(stars);
-  $("result-stars").setAttribute("aria-label", `${stars} 顆星`);
+  $("result-pass").textContent = passText(pass);
+  $("result-pass").className = `pass ${pass ? "good" : "miss"}`;
   $("score").textContent = `答對 ${score} / ${total} 題`;
-  $("result-sub").textContent = `${hints ? `用了 ${hints} 次提示。` : ""}${stars < 3 ? "全部答對、不用提示，就有 3 顆星。" : "全部答對，也沒用提示。"}`;
+  $("result-sub").textContent = `${hints ? `用了 ${hints} 次提示。` : ""}答對 ${PASS_SCORE} 題以上就過關。`;
   $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.count, f.count + " 個")}${cell(a.group, KIND(f.law.group))}
     ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${f.over ? `<td><span class="${a.over ? "good" : "miss"}">${a.over ? "✓" : "✗"}</span> <b class="over">⚠ 達到</b></td>` : cell(a.over, "沒達到")}</tr>`).join("");
   const over = all.filter(({ f }) => f.over), traps = items.filter(isTrap);
@@ -401,7 +403,9 @@ function showResult() {
   $("warn").innerHTML = `<h3>⚠ 警告：要申報</h3><p><b>${over.map(({ c, f }) => `${c.name} ${f.text}`).join("、")}</b>，達到管制量。</p><p>工廠要在達到管制量的次日起 <b>10 日內</b>，向縣市主管機關申報。</p>`;
   $("restart").textContent = mode === "exam" ? "再測一次" : "再練習一次";
   $("next").textContent = mode === "exam" ? "下一關" : "去測驗";
-  finishLevel(mode, stars);
+  // 沒過關就先建議再做一次
+  $("restart").classList.toggle("primary", !pass); $("next").classList.toggle("primary", pass);
+  if (pass) passLevel(mode);
   $("result").showModal();
   $("result-scroll").scrollTop = 0;
 }

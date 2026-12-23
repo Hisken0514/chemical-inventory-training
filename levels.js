@@ -6,6 +6,8 @@ const MAP_ITEMS = [
   ["north", "方位", "missing"], ["road", "周邊道路", "there"], ["scale", "比例尺", "missing"], ["staff", "員工名單", "no"],
   ["route", "逃生路線", "missing"], ["legend", "圖例", "there"], ["goods", "危險物品位置", "missing"], ["price", "化學品價格", "no"],
 ];
+// 第 2 關最多可以點錯幾次，超過就沒過關
+const MAP_MISSES = 2;
 // 危險物品代碼：[代碼, 化學品 id, 種類]。代碼由工廠自己編，要和申報表的編號一樣；這裡 A 是易燃液體，B 是氧化性液體
 const CODES = [
   ["A-001", "ipa", "易燃液體"],
@@ -24,36 +26,37 @@ const LEVELS = [
   { id: "map", name: "第 2 關　圖面找缺失", text: "找出配置圖缺少什麼，補上去" },
 ];
 // 開始前的任務說明：goal 目標、steps 要做的事、tip 不知道怎麼做時看哪裡
-const HEAD_TIP = "看畫面<b>最上方的提示</b>，會寫現在要做什麼。找不到容器時按「提示」，箭頭會指給你看，但用了就拿不到 3 顆星。";
+const HEAD_TIP = "看畫面<b>最上方的提示</b>，會寫現在要做什麼。找不到容器時按「提示」，箭頭會指給你看。";
+const PASS_1 = `16 題答對 ${PASS_SCORE} 題以上就過關。`;
 const BRIEFS = {
-  practice: { goal: "清點儲藏室的化學品，判斷哪些要申報。", tip: HEAD_TIP, steps: [
+  practice: { goal: "清點儲藏室的化學品，判斷哪些要申報。" + PASS_1, tip: HEAD_TIP, steps: [
     "點牆上的 SDS 架，看完安全資料表和法規。",
     "到置物架和鐵桶區，點選指定的化學品，點完按「數好了」。",
     "判斷它屬於第幾類、算出現有量，再看有沒有達到管制量。"] },
-  exam: { goal: "這次擺放會改變，自己清點並判斷哪些要申報。", tip: HEAD_TIP, steps: [
+  exam: { goal: "這次擺放會改變，自己清點並判斷哪些要申報。" + PASS_1, tip: HEAD_TIP, steps: [
     "到置物架和鐵桶區，找出指定的化學品。容器顏色不一定對，要看標籤。",
     "點完按「數好了」，才會知道有沒有漏掉或多點。",
     "判斷它屬於第幾類、算出現有量，再看有沒有達到管制量。"] },
-  map: { goal: "配置圖少了一些項目，把它補齊。", tip: "看配置圖<b>上方的提示</b>，會寫現在要做什麼。忘記規定時，打開下面的「查圖面規定」。", steps: [
+  map: { goal: `配置圖少了一些項目，把它補齊。點錯 ${MAP_MISSES} 次以內就過關。`, tip: "看配置圖<b>上方的提示</b>，會寫現在要做什麼。忘記規定時，打開下面的「查圖面規定」。", steps: [
     "看配置圖，找出缺少的項目。",
     "點選要補上的項目。有些還要在圖上點出位置。",
     "全部補齊後，按「看結果」。"] },
 };
-// 每一關最好的成績，1 到 3 顆星
-const KEY = "chem-inventory-stars";
-let best = {};
+// 過關的關卡，過了就一直算過關
+const KEY = "chem-inventory-passed";
+let passed = {};
 try {
-  best = JSON.parse(localStorage.getItem(KEY)) || {};
-  // 舊版只記有沒有完成，當作 1 顆星
-  for (const n of JSON.parse(localStorage.getItem("finished")) || []) best[n === 1 ? "practice" : "map"] ||= 1;
+  passed = JSON.parse(localStorage.getItem(KEY)) || {};
+  // 舊版記的是星星，2 顆以上就是過關
+  for (const [id, n] of Object.entries(JSON.parse(localStorage.getItem("chem-inventory-stars")) || {})) if (n >= 2) passed[id] = true;
 } catch { /* 無痕模式存不了，不影響遊戲 */ }
-function finishLevel(id, stars) {
-  best[id] = Math.max(best[id] || 0, stars);
-  try { localStorage.setItem(KEY, JSON.stringify(best)); } catch { /* 同上 */ }
+function passLevel(id) {
+  passed[id] = true;
+  try { localStorage.setItem(KEY, JSON.stringify(passed)); } catch { /* 同上 */ }
 }
 
 function openMenu() {
-  $("menu-list").innerHTML = LEVELS.map(({ id, name, text }) => `<li><button type="button" data-level="${id}"><b>${name}</b><span>${text}</span><i class="stars" role="img" aria-label="${best[id] ? `最好成績 ${best[id]} 顆星` : "還沒完成過"}">${starText(best[id] || 0)}</i></button></li>`).join("");
+  $("menu-list").innerHTML = LEVELS.map(({ id, name, text }) => `<li><button type="button" data-level="${id}"><b>${name}</b><span>${text}</span><i class="${passed[id] ? "good" : ""}">${passed[id] ? passText(true) : "還沒過關"}</i></button></li>`).join("");
   $("lv").close(); $("result").close();
   update(); // 從第 2 關回來，上方的文字要換回第 1 關
   $("resume").hidden = !playing();
@@ -182,11 +185,11 @@ function tapZone(zone) {
   mapSay(true, why);
 }
 function showMapResult() {
-  const stars = wrong === 0 ? 3 : wrong <= 2 ? 2 : 1;
-  finishLevel("map", stars);
+  const pass = wrong <= MAP_MISSES;
+  if (pass) passLevel("map");
   $("lv-title").textContent = wrong ? `圖面補齊了，點錯 ${wrong} 次` : "圖面補齊了，全部一次答對";
   $("lv-note").textContent = "";
-  $("lv-body").innerHTML = `<p class="stars big" role="img" aria-label="${stars} 顆星">${starText(stars)}</p><div class="plan-done">${planSvg(has, false)}</div><h3>危險物品代碼</h3>
+  $("lv-body").innerHTML = `<p class="pass ${pass ? "good" : "miss"}">${passText(pass)}</p><div class="plan-done">${planSvg(has, false)}</div><h3>危險物品代碼</h3>
     <p class="sub">代碼就是申報表上的編號，看到圖上的代碼，就能查到是哪一種化學品。編號由工廠自己依物質種類排，這張圖的 A 是易燃液體，B 是氧化性液體。</p>
     <table class="code-table"><thead><tr><th>代碼</th><th>化學品</th><th>種類</th><th>放在哪裡</th></tr></thead><tbody>${CODES.map(([code, id, kind]) => `<tr><td>${code}</td><td>${chemOf(id).name}</td><td>${kind}</td><td>${["rack", "drums"].filter(p => codesAt(p).includes(code)).map(p => SPOT_NAMES[p]).join("、")}</td></tr>`).join("")}</tbody></table>
     <h3>這關的重點</h3><ul class="points">
