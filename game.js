@@ -47,10 +47,10 @@ const GROUP_TABLE = [
   ["氧化性液體", "液體，H271、H272"],
 ];
 const LIMIT_TABLE = [
-  ["4 易燃液體", "第一石油類（丙酮、汽油等，閃火點未達 21 °C），非水溶性", "200 L"],
-  ["4 易燃液體", "第一石油類（丙酮、汽油等，閃火點未達 21 °C），水溶性", "400 L"],
-  ["4 易燃液體", "酒精類（碳原子數 1 到 3 的醇）", "400 L"],
-  ["6 氧化性液體", "過氧化氫", "300 kg"],
+  ["第四類<br>易燃液體", "第一石油類（丙酮、汽油等，閃火點未達 21 °C），非水溶性", "200 L"],
+  ["第四類<br>易燃液體", "第一石油類（丙酮、汽油等，閃火點未達 21 °C），水溶性", "400 L"],
+  ["第四類<br>易燃液體", "酒精類（碳原子數 1 到 3 的醇）", "400 L"],
+  ["第六類<br>氧化性液體", "過氧化氫", "300 kg"],
 ];
 
 // ---- 現場的容器
@@ -278,7 +278,8 @@ function press(key) {
 // 點題目裡的數字：直接帶進計算機，取代正在打的那個數字
 const pressNumber = n => { if (fresh) { expr = ""; fresh = false; } expr = expr.replace(/[\d.]+$/, ""); press(n); };
 
-// ---- 判斷題三步：範圍代碼 → 算現有量 → 有沒有達到管制量
+const KIND = n => `第${"一二三四五六"[n - 1]}類`; // 第 n 類就是申報表的範圍代碼 n
+// ---- 判斷題三步：第幾類 → 算現有量 → 有沒有達到管制量
 const PARTS = ["group", "amount", "over"], SCORED = ["count", ...PARTS];
 let part, choice, judged, tries;
 const choices = (list, cls = "") => `<div class="choices ${cls}" role="group">${list.map((s, i) => `<button type="button" data-choice="${i}" aria-pressed="false">${s}</button>`).join("")}</div>`;
@@ -293,10 +294,10 @@ function openJudge(c, n = 0) {
 function showPart(n) {
   const c = target(), f = facts(c), num = (n, word) => `<button type="button" class="num-chip" data-num="${n}" aria-label="輸入 ${n}">${n}</button> ${word}`;
   part = PARTS[n]; choice = undefined; judged = false; tries = 0; expr = ""; fresh = false; savedPart = -1;
-  $("judge-part").innerHTML = stepList(["範圍代碼", "現有量", "管制量"], n);
-  $("judge-body").innerHTML = part === "group" ? `<h3>申報表的「範圍代碼」要填幾號？</h3>
+  $("judge-part").innerHTML = stepList(["類別", "現有量", "管制量"], n);
+  $("judge-body").innerHTML = part === "group" ? `<h3>這個化學品屬於第幾類？</h3>
       <p class="sub">看 SDS 的危害碼和外觀，對照每一項的線索。</p>
-      ${choices(GROUP_TABLE.map(([name, clue], i) => `<b>${i + 1}</b><span>${name}<small>${clue}</small></span>`), "codes")}`
+      ${choices(GROUP_TABLE.map(([name, clue], i) => `<b>${KIND(i + 1)}</b><span>${name}<small>${clue}</small></span>`), "codes")}`
     : part === "amount" ? `<div class="calc-wrap"><div class="given"><h3>現有量一共是多少${f.law.unit === "kg" ? "公斤" : "公升"}？</h3>
         <p class="sub">數字可以直接點，會帶進計算機。</p>
         ${f.bottles ? `<p>瓶裝：每瓶 ${num(BOTTLE, "L")}，${num(f.bottles, "瓶")}</p>` : ""}
@@ -373,7 +374,7 @@ function submitJudge() {
       b.classList.toggle("right", +b.dataset.choice === right);
       b.classList.toggle("wrong", +b.dataset.choice === choice && !ok);
     }
-    feedback(ok, part === "group" ? `${c.name}的範圍代碼是 ${right + 1}，${GROUP_TABLE[right][0]}。${c.why}`
+    feedback(ok, part === "group" ? `${c.name}屬於${KIND(right + 1)}，${GROUP_TABLE[right][0]}。${c.why}`
       : `現有 ${f.text}，管制量 ${f.law.limit} ${f.law.unit}，${f.amount === f.law.limit ? "剛好等於也算達到" : f.over ? "達到了" : "沒有達到"}。`);
   }
   judged = true;
@@ -391,7 +392,7 @@ function showResult() {
   $("result-stars").setAttribute("aria-label", `${stars} 顆星`);
   $("score").textContent = `答對 ${score} / ${total} 題`;
   $("result-sub").textContent = `${hints ? `用了 ${hints} 次提示。` : ""}${stars < 3 ? "全部答對、不用提示，就有 3 顆星。" : "全部答對，也沒用提示。"}`;
-  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.count, f.count + " 個")}${cell(a.group, "代碼 " + f.law.group)}
+  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.count, f.count + " 個")}${cell(a.group, KIND(f.law.group))}
     ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${f.over ? `<td><span class="${a.over ? "good" : "miss"}">${a.over ? "✓" : "✗"}</span> <b class="over">⚠ 達到</b></td>` : cell(a.over, "沒達到")}</tr>`).join("");
   const over = all.filter(({ f }) => f.over), traps = items.filter(isTrap);
   $("traps").hidden = !traps.length;

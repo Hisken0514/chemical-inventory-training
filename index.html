@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header>
@@ -58,7 +58,7 @@
     <p id="result-stars" class="stars big" role="img"></p>
     <h2 id="score"></h2>
     <p id="result-sub" class="sub"></p>
-    <div class="wide"><table><thead><tr><th>化學品</th><th>清點</th><th>範圍</th><th>現有量</th><th>管制量</th><th>判定</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="wide"><table><thead><tr><th>化學品</th><th>清點</th><th>類別</th><th>現有量</th><th>管制量</th><th>判定</th></tr></thead><tbody id="rows"></tbody></table></div>
     <p class="sub">✓ 答對，✗ 答錯，表格裡都是正確答案。</p>
     <p id="traps" hidden></p>
     <div id="warn" role="alert" hidden></div>
@@ -71,6 +71,12 @@
 <dialog id="menu" class="card" aria-labelledby="menu-title">
   <div class="scroll"><h2 id="menu-title">化學品清點訓練</h2><button id="resume" type="button" class="primary" hidden></button><ol id="menu-list"></ol></div>
   <footer><button id="menu-close" type="button">關閉</button></footer>
+</dialog>
+
+<!-- 開始每一關之前的任務說明 -->
+<dialog id="brief" class="card" aria-labelledby="brief-title">
+  <div class="scroll" tabindex="-1" autofocus><p class="sub">任務說明</p><h2 id="brief-title"></h2><p id="brief-goal"></p><ol id="brief-steps"></ol><div id="brief-tip"></div></div>
+  <footer><button id="brief-back" type="button">選關卡</button><button id="brief-ok" type="button" class="primary">確認，開始</button></footer>
 </dialog>
 
 <dialog id="lv" class="card" aria-labelledby="lv-title">
@@ -93,10 +99,10 @@
 </dialog>
 
 <!-- 更新檔案時把 v 加 1，手機才不會拿到舊快取 -->
-<script src="scene.js?v=12"></script>
-<script src="law.js?v=12"></script>
-<script src="game.js?v=12"></script>
-<script src="levels.js?v=12"></script>
-<script src="fullscreen.js?v=12"></script>
+<script src="scene.js?v=13"></script>
+<script src="law.js?v=13"></script>
+<script src="game.js?v=13"></script>
+<script src="levels.js?v=13"></script>
+<script src="fullscreen.js?v=13"></script>
 </body>
 </html>

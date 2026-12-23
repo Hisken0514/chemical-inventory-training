@@ -19,10 +19,26 @@ const FIXED = practiceItems();
 const codesAt = place => CODES.filter(([, id]) => FIXED.some(x => x.chem.id === id && x.view === place)).map(([code]) => code);
 
 const LEVELS = [
-  { id: "practice", name: "第 1 關　現場清點：練習", text: "先看文件，再清點、判斷範圍代碼和有沒有達到管制量" },
+  { id: "practice", name: "第 1 關　現場清點：練習", text: "先看文件，再清點、判斷第幾類和有沒有達到管制量" },
   { id: "exam", name: "第 1 關　現場清點：測驗", text: "每次擺放都不同，容器顏色不一定對，要看標籤" },
   { id: "map", name: "第 2 關　圖面找缺失", text: "找出配置圖缺少什麼，補上去" },
 ];
+// 開始前的任務說明：goal 目標、steps 要做的事、tip 不知道怎麼做時看哪裡
+const HEAD_TIP = "看畫面<b>最上方的提示</b>，會寫現在要做什麼。找不到容器時按「提示」，箭頭會指給你看，但用了就拿不到 3 顆星。";
+const BRIEFS = {
+  practice: { goal: "清點儲藏室的化學品，判斷哪些要申報。", tip: HEAD_TIP, steps: [
+    "點牆上的 SDS 架，看完安全資料表和法規。",
+    "到置物架和鐵桶區，點選指定的化學品，點完按「數好了」。",
+    "判斷它屬於第幾類、算出現有量，再看有沒有達到管制量。"] },
+  exam: { goal: "這次擺放會改變，自己清點並判斷哪些要申報。", tip: HEAD_TIP, steps: [
+    "到置物架和鐵桶區，找出指定的化學品。容器顏色不一定對，要看標籤。",
+    "點完按「數好了」，才會知道有沒有漏掉或多點。",
+    "判斷它屬於第幾類、算出現有量，再看有沒有達到管制量。"] },
+  map: { goal: "配置圖少了一些項目，把它補齊。", tip: "看配置圖<b>上方的提示</b>，會寫現在要做什麼。忘記規定時，打開下面的「查圖面規定」。", steps: [
+    "看配置圖，找出缺少的項目。",
+    "點選要補上的項目。有些還要在圖上點出位置。",
+    "全部補齊後，按「看結果」。"] },
+};
 // 每一關最好的成績，1 到 3 顆星
 const KEY = "chem-inventory-stars";
 let best = {};
@@ -41,12 +57,24 @@ function openMenu() {
   $("lv").close(); $("result").close();
   update(); // 從第 2 關回來，上方的文字要換回第 1 關
   $("resume").hidden = !playing();
-  $("menu-close").parentNode.hidden = playing(); // 有「繼續」就不用「關閉」
+  $("menu-close").parentNode.hidden = playing() || step === 0; // 有「繼續」就不用「關閉」；還沒開始就一定要選一關
   $("resume").textContent = `繼續上次的${mode === "exam" ? "測驗" : "練習"}：${step ? target()?.name : "看文件"}`;
   if (!$("menu").open) $("menu").showModal();
 }
-function openLevel(id) {
+// 先看任務說明，按確認才開始；這時還沒動到上次的進度，按「選關卡」可以回去接著做
+let briefId;
+function openBrief(id) {
+  const b = BRIEFS[briefId = id];
   $("menu").close(); $("result").close();
+  $("brief-title").textContent = LEVELS.find(l => l.id === id).name;
+  $("brief-goal").textContent = b.goal;
+  $("brief-steps").innerHTML = b.steps.map(s => `<li>${s}</li>`).join("");
+  $("brief-tip").innerHTML = `<h3>不知道要做什麼？</h3><p>${b.tip}</p>`;
+  $("brief").showModal();
+  $("brief").querySelector(".scroll").scrollTop = 0;
+}
+function openLevel(id) {
+  $("brief").close();
   if (id !== "map") return start(id);
   startMap();
   if (!$("lv").open) $("lv").showModal();
@@ -173,11 +201,15 @@ function showMapResult() {
 }
 
 // ---- 操作
-$("menu-list").onclick = e => { const b = e.target.closest("button"); if (b) openLevel(b.dataset.level); };
+$("menu-list").onclick = e => { const b = e.target.closest("button"); if (b) openBrief(b.dataset.level); };
+$("brief-ok").onclick = () => openLevel(briefId);
+$("brief-back").onclick = () => { $("brief").close(); openMenu(); };
+$("brief").addEventListener("cancel", e => { e.preventDefault(); $("brief-back").click(); });
 $("resume").onclick = resume;
 $("menu-close").onclick = () => $("menu").close();
+$("menu").addEventListener("cancel", e => { if (step === 0 && !playing()) e.preventDefault(); });
 $("levels").onclick = $("lv-menu").onclick = openMenu;
-$("next").onclick = () => openLevel(mode === "exam" ? "map" : "exam");
+$("next").onclick = () => openBrief(mode === "exam" ? "map" : "exam");
 $("lv").addEventListener("cancel", e => { e.preventDefault(); openMenu(); });
 $("lv-ok").onclick = () => $("lv-body").querySelector("#lv-plan") ? showMapResult() : startMap();
 $("lv-law").onclick = () => {
