@@ -155,17 +155,24 @@ const hideLabel = () => { $("label").hidden = true; };
 
 const stepList = (names, now) => names.map((n, i) =>
   `<li class="${i < now ? "done" : i === now ? "now" : ""}"${i === now ? ' aria-current="step"' : ""}>${i < now ? "✓ " : ""}${n}</li>`).join("");
+// 這一種化學品看過哪幾區。點了東西、另一區還沒看，就提示要切過去；不管那一區有沒有都會提示，才不會洩漏答案
+const VIEW_NAMES = { rack: "置物架", drums: "鐵桶區" };
+let seen = new Set(), seenStep;
 function update() {
   const t = target();
+  if (seenStep !== step) { seen = new Set(); seenStep = step; }
+  seen.add(view);
+  const go = t && picked.length ? Object.keys(VIEW_NAMES).find(v => !seen.has(v)) : undefined;
   $("steps").innerHTML = stepList(["看文件", ...CHEMS.map(c => c.name)], step);
   $("goal-title").textContent = step === 0 ? "點選牆上的 SDS 安全資料表架" : !t ? "清點完成" : `點選所有的${t.name}（${t.look}）`;
   $("goal-text").textContent = step === 0 ? `先看完 ${CHEMS.length} 份安全資料表和法規，再開始清點。`
-    : !t ? "" : "兩區都要找。點一下看標籤，再點一次取消。";
+    : !t ? "" : go ? `這裡找完後，按「${VIEW_NAMES[go]}」繼續找。` : picked.length && seen.size > 1 ? "兩區都找完後，按「數好了」。" : "兩區都要找。點一下看標籤，再點一次取消。";
   $("tools").hidden = $("views").hidden = !t;
   stage.dataset.view = view;
   $("tally").innerHTML = `已點 <b>${picked.length}</b> 個`;
   for (const b of $("views").children) {
     b.setAttribute("aria-pressed", b.dataset.view === view);
+    b.classList.toggle("go", b.dataset.view === go);
     b.querySelector("b").textContent = picked.filter(n => item(n).view === b.dataset.view).length || "";
   }
   for (const el of Object.values(spots)) el.hidden = el.dataset.view !== view;
@@ -189,7 +196,7 @@ function showTask() {
   $("task-img").alt = `${t.name}的標籤`;
   $("task-steps").innerHTML = [
     `點選<b>${t.look}</b>、貼著<b>${t.name}</b>標籤的容器。`,
-    "<b>置物架</b>和<b>鐵桶區</b>都要找，按畫面上的按鈕切換。",
+    `先找${VIEW_NAMES[view]}，再按「<b>${VIEW_NAMES[view === "rack" ? "drums" : "rack"]}</b>」切過去找。`,
     "全部點完後，按「<b>數好了</b>」。"].map(x => `<li>${x}</li>`).join("");
   $("task").showModal();
 }
@@ -219,7 +226,8 @@ function confirmCount() {
   (answers[t.id] ??= {}).count ??= ok; // 只有第一次計分，數錯可以補
   hideLabel();
   if (ok) { say(""); return openJudge(t); }
-  say(`漏了 ${left} 個。兩區都再看一次。`);
+  const other = Object.keys(VIEW_NAMES).find(v => !seen.has(v));
+  say(`漏了 ${left} 個。${other ? `${VIEW_NAMES[other]}還沒看，按「${VIEW_NAMES[other]}」切過去找。` : "兩區都再看一次。"}`);
   save();
 }
 

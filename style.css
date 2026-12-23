@@ -64,6 +64,9 @@ main { grid-area:main; min-height:0; display:flex; }
 #views button { background:var(--float); } #views button:first-child { border-radius:10px 0 0 10px; } #views button:last-child { border-radius:0 10px 10px 0; border-left:0; }
 #views button[aria-pressed=true] { background:var(--amber); color:#111; font-weight:700; }
 #views b { display:inline-block; min-width:22px; padding:0 6px; border-radius:11px; background:var(--pick); color:#08200f; font-size:14px; line-height:22px; } #views b:empty { display:none; }
+/* 另一區還沒看：按鈕閃爍，並寫「還沒看」 */
+#views .go { border:2px solid var(--amber); color:var(--amber); font-weight:700; animation:go .8s ease-in-out infinite alternate; } #views .go::after { content:"還沒看"; margin-left:4px; font-size:13px; }
+@keyframes go { to { background:#7a560c; color:#fff; box-shadow:0 0 0 5px #e8a31766; } }
 #corner { position:absolute; z-index:2; top:10px; right:max(10px,env(safe-area-inset-right)); max-width:calc(100% - 20px); display:flex; flex-flow:row-reverse wrap; gap:8px; }
 #corner button { background:var(--float); } #unzoom { color:var(--amber); }
 
