@@ -19,19 +19,15 @@ const CHEMS = [
     why: "它本身不燃，但會放出氧氣助長燃燒，是氧化性液體。",
   },
   {
-    id: "ethanol", name: "乙醇", look: "藍色", law: "alcohol", bottleColor: [0.16, 0.4, 0.78], drumColor: [0.08, 0.26, 0.64], bottles: ["Bottle_06", "Bottle_08"],
-    why: "閃火點約 13 °C，是易燃液體；濃度 95% 的酒精，管制量看「酒精類」。",
-  },
-  {
     id: "acetone", name: "丙酮", look: "紅色", law: "petro1w", drumColor: [0.72, 0.07, 0.06], bottles: [],
     clue: "丙酮能和水互溶。",
     why: "閃火點 −20 °C，是易燃液體；不屬於醇類，又能和水互溶，管制量看「第一石油類」的水溶性液體。",
   },
 ];
 // 鐵桶區由左到右
-const DRUMS = ["acetone", "ipa", "acetone", "ethanol", "ipa", "acetone"];
-// 過關標準：第 1 關共 16 題（4 種 × 清點、類別、現有量、管制量），至少要答對幾題
-const PASS_SCORE = 12;
+const DRUMS = ["acetone", "ipa", "acetone", "ipa", "acetone"];
+// 過關標準：第 1 關共 12 題（3 種 × 清點、類別、現有量、管制量），至少要答對幾題
+const PASS_SCORE = 9;
 // 取景範圍 [左, 下, 右, 上]，單位公尺。room 是看文件時的整面牆；rack、drums 會自動縮放到不被按鈕和標籤卡擋住
 const SHOTS = { room: [-0.1, 0, 2.7, 2.2], rack: [0.1, 0.06, 1.7, 0.93], drums: [-2.1, 0.16, 2.1, 1.18] };
 // ==========================
@@ -407,6 +403,7 @@ function showResult() {
   if (pass) passLevel("practice");
   $("result").showModal();
   $("result-scroll").scrollTop = 0;
+  if (pass) showClear("practice", `答對 ${score} / ${total} 題`);
 }
 
 // ---- 文件架上的文件：安全資料表＋法規

@@ -150,6 +150,9 @@ mark { background:#ffd84d; color:#1a1400; padding:1px 3px; border-radius:3px; -w
 #menu-list button { display:grid; grid-template-columns:1fr auto; gap:0 12px; align-items:center; width:100%; padding:12px 16px; text-align:left; white-space:normal; }
 #menu-list span { grid-row:2; color:var(--muted); font-size:15px; } #menu-list i { grid-row:1/3; grid-column:2; font-style:normal; font-size:15px; white-space:nowrap; } #menu-list i:not(.good) { color:var(--muted); } #menu-list i.good { font-weight:700; }
 
+#clear { --w:400px; margin:auto; text-align:center; } #clear h2 { font-size:30px; color:var(--ok); } #clear-name { margin-top:6px; font-size:17px; } #clear-all { margin-top:12px; font-weight:700; color:var(--amber); }
+.clear-mark { display:grid; place-items:center; width:76px; height:76px; margin:4px auto 10px; border-radius:50%; background:var(--ok); color:#08200f; font-size:46px; font-weight:700; line-height:1; animation:pop .4s ease-out; }
+#clear footer button { flex:1; }
 .task-wrap { display:grid; grid-template-columns:150px 1fr; gap:18px; align-items:start; margin-top:14px; } .task-wrap img { width:100%; border-radius:4px; background:#fff; } #task-steps { margin:0; padding-left:1.4em; } #task-steps li + li { margin-top:8px; } #task-steps li::marker { color:var(--amber); font-weight:700; }
 #brief-goal { margin-top:6px; font-size:17px; } #brief-steps { margin:14px 0 0; padding-left:1.4em; } #brief-steps li + li { margin-top:8px; } #brief-steps li::marker { color:var(--amber); font-weight:700; }
 #brief-tip { margin-top:18px; padding:12px 14px; border-radius:10px; background:var(--deep); border-left:4px solid var(--amber); } #brief-tip h3 { margin:0 0 4px; color:var(--amber); }
@@ -195,6 +198,7 @@ mark { background:#ffd84d; color:#1a1400; padding:1px 3px; border-radius:3px; -w
 /* 直式手機：視窗貼齊螢幕下緣，按鈕固定在拇指的位置 */
 @media (max-width:760px) and (orientation:portrait) {
   dialog { width:100%; max-width:none; margin:auto 0 0; border-width:1px 0 0; border-radius:16px 16px 0 0; max-height:calc(100dvh - 20px); }
+  #clear { width:calc(100% - 40px); margin:auto; border-width:1px; border-radius:16px; } #clear footer { padding-bottom:12px; }
   dialog footer { padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
   #doc { height:calc(100dvh - 20px); } #judge { height:min(732px,calc(100dvh - 20px)); }
   #judge footer .primary,#result footer .primary,#lv footer .primary { flex:1; }
@@ -214,6 +218,7 @@ mark { background:#ffd84d; color:#1a1400; padding:1px 3px; border-radius:3px; -w
   #judge { --w:700px; } #judge .top { display:flex; gap:20px; align-items:center; padding-block:6px; } #judge .top h2 { margin:0; font-size:18px; flex:none; } #judge .top ol { flex:1; } #judge .scroll { padding-block:4px; }
   .limit-wrap { display:grid; grid-template-columns:1fr 1.6fr; gap:16px; align-items:start; } .limit-wrap .lookup { margin:0; } .limit-wrap td,.limit-wrap th { padding-block:4px; }
   #brief { --w:760px; } #brief .scroll { display:grid; grid-template-columns:1.4fr 1fr; gap:0 20px; padding-block:12px; align-items:start; } #brief .scroll > * { grid-column:1; } #brief #brief-title { font-size:20px; } #brief-steps { margin-top:8px; } #brief-steps li + li { margin-top:4px; } #brief #brief-tip { grid-column:2; grid-row:1/5; margin:0; }
+  .clear-mark { width:48px; height:48px; font-size:30px; margin:0 auto 4px; } #clear .scroll { padding-block:12px; } #clear h2 { font-size:24px; }
   #menu .scroll { padding-block:10px; } #menu h2 { font-size:18px; } #menu-list,#resume { margin-top:8px; } #menu-list { gap:6px; } #menu-list button { padding-block:6px; } #resume { min-height:44px; }
   .calc-wrap { grid-template-columns:1fr 1fr; } .calc { gap:4px; } .calc button { min-height:36px; } #judge-body h3 { font-size:16px; } #calc-screen { padding:2px 12px; } #calc-screen small { min-height:14px; font-size:11px; line-height:14px; } #calc-now { font-size:20px; line-height:26px; }
   .codes { grid-template-columns:1fr 1fr; margin-top:6px; } .codes button { min-height:50px; padding-block:4px; font-size:15px; } #feedback { padding-block:6px; font-size:15px; } dialog footer { padding-block:6px; }

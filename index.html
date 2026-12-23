@@ -94,6 +94,12 @@
   <footer><button id="lv-menu" type="button">選關卡</button><button id="lv-law" type="button">看法規</button><button id="lv-ok" type="button" class="primary"></button></footer>
 </dialog>
 
+<!-- 過關時跳出來 -->
+<dialog id="clear" class="card" aria-labelledby="clear-title">
+  <div class="scroll" tabindex="-1" autofocus><p class="clear-mark" aria-hidden="true">✓</p><h2 id="clear-title">恭喜通關！</h2><p id="clear-name"></p><p id="clear-score" class="sub"></p><p id="clear-all" hidden></p></div>
+  <footer><button id="clear-ok" type="button">看結果</button><button id="clear-next" type="button" class="primary"></button></footer>
+</dialog>
+
 <dialog id="ref" class="card" aria-label="法規">
   <div id="ref-body" class="scroll law" tabindex="-1" autofocus></div>
   <footer><button id="ref-ok" type="button" class="primary">回到題目</button></footer>

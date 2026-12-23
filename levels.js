@@ -12,7 +12,6 @@ const MAP_MISSES = 2;
 const CODES = [
   ["A-001", "ipa", "易燃液體"],
   ["A-002", "acetone", "易燃液體"],
-  ["A-003", "ethanol", "易燃液體"],
   ["B-001", "h2o2", "氧化性液體"],
 ];
 // ==========================
@@ -25,7 +24,7 @@ const LEVELS = [
 ];
 // 開始前的任務說明：goal 目標、steps 要做的事、tip 不知道怎麼做時看哪裡
 const HEAD_TIP = "看畫面<b>最上方的提示</b>，會寫現在要做什麼。找不到容器時按「提示」，箭頭會指給你看。";
-const PASS_1 = `16 題答對 ${PASS_SCORE} 題以上就過關。`;
+const PASS_1 = `${CHEMS.length * SCORED.length} 題答對 ${PASS_SCORE} 題以上就過關。`;
 const BRIEFS = {
   practice: { goal: "清點儲藏室的化學品，判斷哪些要申報。" + PASS_1, tip: HEAD_TIP, steps: [
     "點牆上的 SDS 架，看完安全資料表和法規。",
@@ -92,12 +91,12 @@ function planSvg(has, asking, codes = has.goods, fresh = "") {
     <path d="M-120 -255A110 110 0 0 1 -10 -145V-255" fill="none" stroke="#222" stroke-width="2"/>
     <rect x="-120" y="-262" width="110" height="14" fill="#999"/>
     <g fill="#eef1f3" stroke="#222" stroke-width="2"><rect x="16" y="-248" width="152" height="52"/><rect x="-214" y="-249" width="58" height="70"/><rect x="-295" y="-161" width="70" height="121"/>
-      ${[-140, 0, 140].map(x => `<rect x="${x - 65}" y="171" width="130" height="68"/><circle cx="${x - 31}" cy="205" r="29"/><circle cx="${x + 31}" cy="205" r="29"/>`).join("")}</g>
+      ${[140, 0, -140].slice(0, Math.ceil(DRUMS.length / 2)).map(x => `<rect x="${x - 65}" y="171" width="130" height="68"/>`).join("")}${DRUMS.map((d, i) => `<circle cx="${140 - (i >> 1) * 140 + (i % 2 ? -31 : 31)}" cy="205" r="29"/>`).join("")}</g>
     <path d="M-142 -248h14v26h-14z" fill="#d22"/>
     <text x="180" y="-212">置物架</text><text x="-212" y="-155">廢棄物桶</text><text x="-216" y="-92">辦公桌</text><text x="0" y="${has.goods ? 126 : 158}" text-anchor="middle">鐵桶區</text>
     ${has.route ? `${g("route")}<g fill="none" stroke="#0a7a3c" stroke-width="7" stroke-dasharray="18 10"><path d="M0 ${has.goods ? 96 : 125}V-60L-62 -120V-282" marker-end="url(#head)"/><path d="M-215 -60H-62"/></g><text x="14" y="20" class="route">逃生路線</text></g>` : ""}
-    ${has.goods ? g("goods") + tag(20, -172, codesAt("rack")) + tag(-128, 152, codesAt("drums")) + "</g>" : ""}
-    ${codes ? `<g class="codes"><rect x="-290" y="-28" width="226" height="154" fill="#fff" stroke="#222" stroke-width="2"/><text x="-278" y="0">代碼說明</text>${CODES.map(([code, id], i) => `<text x="-278" y="${29 + i * 29}" class="code">${code}</text><text x="-196" y="${29 + i * 29}">${chemOf(id).name}</text>`).join("")}</g>` : ""}
+    ${has.goods ? g("goods") + tag(20, -172, codesAt("rack")) + tag(codesAt("drums").length * -43, 152, codesAt("drums")) + "</g>" : ""}
+    ${codes ? `<g class="codes"><rect x="-290" y="-28" width="226" height="${38 + CODES.length * 29}" fill="#fff" stroke="#222" stroke-width="2"/><text x="-278" y="0">代碼說明</text>${CODES.map(([code, id], i) => `<text x="-278" y="${29 + i * 29}" class="code">${code}</text><text x="-196" y="${29 + i * 29}">${chemOf(id).name}</text>`).join("")}</g>` : ""}
     ${has.north ? `${g("north")}<g transform="translate(250 -20)"><path d="M0 44V-30M-28 14H28" stroke="#222" stroke-width="4"/><path d="M0 -50L13 -20H-13z" fill="#222"/><text x="0" y="-58" text-anchor="middle">北</text></g></g>` : ""}
     ${has.scale ? `${g("scale")}<path d="M150 312V322H300V312M200 322V314M250 322V314" fill="none" stroke="#222" stroke-width="4"/><text x="150" y="304" text-anchor="middle">0</text><text x="284" y="304" text-anchor="middle">1.5 m</text></g>` : ""}
     <g transform="translate(-306 0)"><text x="0" y="304">圖例</text><rect x="58" y="288" width="34" height="14" fill="#999"/><text x="100" y="304">緊急出口</text><path d="M212 281h14v26h-14z" fill="#d22"/><text x="234" y="304">滅火器</text>
@@ -178,6 +177,18 @@ function tapZone(zone) {
   drawMap();
   mapSay(true, why);
 }
+// 過關時跳出通關提示，疊在結果畫面上面
+let clearNext;
+function showClear(id, score) {
+  const i = LEVELS.findIndex(l => l.id === id), all = LEVELS.every(l => passed[l.id]), next = LEVELS[i + 1];
+  $("clear-name").textContent = LEVELS[i].name;
+  $("clear-score").textContent = score;
+  $("clear-all").hidden = !all;
+  $("clear-all").textContent = `${LEVELS.length} 關都通關了，訓練完成！`;
+  $("clear-next").textContent = next ? "下一關" : "選關卡";
+  clearNext = () => next ? openBrief(next.id) : openMenu();
+  $("clear").showModal();
+}
 function showMapResult() {
   const pass = wrong <= MAP_MISSES;
   if (pass) passLevel("map");
@@ -195,9 +206,12 @@ function showMapResult() {
     <p class="source">供教學示範使用，實際申報請依主管機關最新規定。</p>`;
   $("lv-ok").textContent = "再練習一次";
   $("lv-scroll").scrollTop = 0;
+  if (pass) showClear("map", wrong ? `圖面補齊了，點錯 ${wrong} 次` : "圖面補齊了，全部一次答對");
 }
 
 // ---- 操作
+$("clear-ok").onclick = () => $("clear").close();
+$("clear-next").onclick = () => { $("clear").close(); clearNext(); };
 $("menu-list").onclick = e => { const b = e.target.closest("button"); if (b) openBrief(b.dataset.level); };
 $("brief-ok").onclick = () => openLevel(briefId);
 $("brief-back").onclick = () => { $("brief").close(); openMenu(); };
