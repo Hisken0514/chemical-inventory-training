@@ -169,7 +169,8 @@ function press(key) {
 // 點題目裡的數字：直接帶進計算機，取代正在打的那個數字
 const pressNumber = n => { if (fresh) { expr = ""; fresh = false; } expr = expr.replace(/[\d.]+$/, ""); press(n); };
 
-// ---- 判斷題三步：範圍代碼 → 算現有量 → 有沒有超過管制量
+// ---- 判斷題三步：第幾類 → 算現有量 → 有沒有超過管制量
+const KIND = n => `第${"一二三四五六"[n - 1]}類`; // 第 n 類就是申報表的範圍代碼 n
 const PARTS = ["group", "amount", "over"];
 let part, choice, judged, tries;
 const choices = (list, cls = "") => `<div class="choices ${cls}" role="group">${list.map((s, i) => `<button type="button" data-choice="${i}" aria-pressed="false">${s}</button>`).join("")}</div>`;
@@ -186,10 +187,10 @@ function showPart(n) {
   const c = target(), f = facts(c), num = (n, word) => `<button type="button" class="num-chip" data-num="${n}" aria-label="輸入 ${n}">${n}</button> ${word}`;
   part = PARTS[n]; choice = undefined; judged = false; tries = 0; expr = ""; fresh = false;
   $("judge-part").textContent = `第 ${n + 1} 步，共 3 步`;
-  $("judge-body").innerHTML = part === "group" ? `<h3>申報表的「範圍代碼」要填幾號？</h3>
-      <p class="sub">先看 SDS 的危害碼和外觀，再查範圍代碼表。</p>
-      ${lookup("查範圍代碼表", ["代碼", "範圍", "SDS 線索"], GROUP_TABLE.map((r, i) => [i + 1, ...r]))}
-      ${choices(GROUP_TABLE.map((r, i) => `代碼 ${i + 1}`), "three")}`
+  $("judge-body").innerHTML = part === "group" ? `<h3>這個化學品屬於第幾類？</h3>
+      <p class="sub">先看 SDS 的危害碼和外觀，再查分類表。</p>
+      ${lookup("查分類表", ["類別", "名稱", "SDS 線索"], GROUP_TABLE.map((r, i) => [KIND(i + 1), ...r]))}
+      ${choices(GROUP_TABLE.map((r, i) => KIND(i + 1)), "three")}`
     : part === "amount" ? `<h3>現有量一共是多少${f.law.unit === "kg" ? "公斤" : "公升"}？</h3>
       <div class="calc-wrap"><div class="given"><p class="sub">數字可以直接點，會帶進計算機。</p>
         ${f.bottles ? `<p>瓶裝：每瓶 ${num(BOTTLE, "L")}，${num(f.bottles, "瓶")}</p>` : ""}
@@ -263,7 +264,7 @@ function submitJudge() {
       b.classList.toggle("right", +b.dataset.choice === right);
       b.classList.toggle("wrong", +b.dataset.choice === choice && choice !== right);
     }
-    feedback(a[part], part === "group" ? `${c.name}的範圍代碼是 ${right + 1}，${GROUP_TABLE[right][0]}。${c.why}`
+    feedback(a[part], part === "group" ? `${c.name}屬於${KIND(right + 1)}，${GROUP_TABLE[right][0]}。${c.why}`
       : `現有 ${f.text}，管制量 ${f.law.limit} ${f.law.unit}，${f.over ? "超過" : "沒有超過"}。`);
   }
   judged = true;
@@ -275,7 +276,7 @@ function showResult() {
   const score = all.reduce((n, { a }) => n + a.group + a.amount + a.over, 0);
   const cell = (ok, text) => `<td class="${ok ? "good" : "miss"}">${ok ? "✓" : "✗"} ${text}</td>`;
   $("score").textContent = `答對 ${score} / ${CHEMS.length * 3} 題`;
-  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.group, "代碼 " + f.law.group)}
+  $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.group, KIND(f.law.group))}
     ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${f.over ? `<td><span class="${a.over ? "good" : "miss"}">${a.over ? "✓" : "✗"}</span> <b class="over">⚠ 超過</b></td>` : cell(a.over, "沒超過")}</tr>`).join("");
   const over = all.filter(({ f }) => f.over);
   $("warn").hidden = !over.length;
