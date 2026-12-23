@@ -130,7 +130,7 @@ function restore() {
 }
 function resume() {
   $("menu").close();
-  if (target() && savedPart >= 0) openJudge(target(), savedPart);
+  if (target()) savedPart >= 0 ? openJudge(target(), savedPart) : showTask();
 }
 
 // ---- 點選區：透明按鈕蓋在 3D 物件上，滑鼠、觸控、鍵盤都能用
@@ -194,6 +194,20 @@ function update() {
     el.setAttribute("aria-label", `${x.chem.name} ${x.liters} L${locked(x) ? "，已清點完成" : miss ? "，多點的" : n ? "，已點選" : ""}`);
   }
   save();
+}
+
+// 輪到下一種化學品時，先跳出視窗說明要做什麼。不說有幾個，數量要自己清點
+function showTask() {
+  const t = target(), s = sheet[t.id];
+  $("task-no").textContent = `第 ${step} 種，共 ${CHEMS.length} 種`;
+  $("task-title").textContent = `找出所有的${t.name}`;
+  $("task-img").src = "scene/textures/" + s.label;
+  $("task-img").alt = `${t.name}的標籤`;
+  $("task-steps").innerHTML = [
+    mode === "exam" ? `點選貼著<b>${t.name}</b>標籤的容器。容器顏色不一定對，要看標籤。` : `點選<b>${t.look}</b>、貼著<b>${t.name}</b>標籤的容器。`,
+    "<b>置物架</b>和<b>鐵桶區</b>都要找，按畫面上的按鈕切換。",
+    "全部點完後，按「<b>數好了</b>」。"].map(x => `<li>${x}</li>`).join("");
+  $("task").showModal();
 }
 
 function pick(x) {
@@ -351,7 +365,7 @@ function submitJudge() {
     // 練習時，下一種沒有瓶裝就直接切到鐵桶區
     if (target() && mode === "practice") view = itemsOf(target())[0].view;
     update();
-    if (!target()) showResult();
+    if (target()) showTask(); else showResult();
     return;
   }
   // 都是第一次作答計分，現有量答錯可以重算
@@ -445,7 +459,7 @@ function nextDoc() {
   const unread = DOCS.find(d => !read.has(d.id));
   if (unread) return openDoc(unread.id);
   $("doc").close();
-  if (step === 0) { step = 1; resetZoom(); update(); }
+  if (step === 0) { step = 1; resetZoom(); update(); showTask(); }
 }
 
 // skipDocs：直接從清點開始。測驗和「再練習一次」不用重翻文件
@@ -458,6 +472,7 @@ function start(newMode, skipDocs = newMode === "exam") {
   hideLabel();
   say("");
   update();
+  if (target()) showTask();
 }
 
 $("tabs").onclick = e => { const b = e.target.closest("button"); if (b) openDoc(b.dataset.id); };
@@ -466,6 +481,7 @@ $("doc-close").onclick = () => $("doc").close();
 $("reread").onclick = $("judge-sds").onclick = () => openDoc(target().id);
 $("views").onclick = e => { const b = e.target.closest("button"); if (b) { view = b.dataset.view; hideLabel(); update(); } };
 $("confirm").onclick = confirmCount;
+$("task-ok").onclick = () => $("task").close();
 $("hint").onclick = giveHint;
 $("judge-law").onclick = $("readlaw").onclick = () => openDoc("law");
 $("judge-ok").onclick = submitJudge;
