@@ -24,8 +24,15 @@ const CHEMS = [
     why: "閃火點 −20 °C，是易燃液體；不屬於醇類，又能和水互溶，管制量看「第一石油類」的水溶性液體。",
   },
 ];
+// 只放在現場、有文件可以看，但不出題的化學品
+const EXTRA = [
+  {
+    id: "ethanol", name: "乙醇", look: "藍色", law: "alcohol", bottleColor: [0.16, 0.4, 0.78], drumColor: [0.08, 0.26, 0.64], bottles: ["Bottle_06", "Bottle_08"],
+  },
+];
+const ALL = [...CHEMS, ...EXTRA];
 // 鐵桶區由左到右
-const DRUMS = ["acetone", "ipa", "acetone", "ipa", "acetone"];
+const DRUMS = ["acetone", "ipa", "acetone", "ethanol", "ipa", "acetone"];
 // 過關標準：第 1 關共 12 題（3 種 × 清點、類別、現有量、管制量），至少要答對幾題
 const PASS_SCORE = 9;
 // 取景範圍 [左, 下, 右, 上]，單位公尺。room 是看文件時的整面牆；rack、drums 會自動縮放到不被按鈕和標籤卡擋住
@@ -50,13 +57,13 @@ const LIMIT_TABLE = [
 ];
 
 // ---- 現場的容器
-const chemOf = id => CHEMS.find(c => c.id === id);
+const chemOf = id => ALL.find(c => c.id === id);
 function makeItem(name, chem) {
   const drum = name.startsWith("Drum_");
   return { name, chem, color: drum ? chem.drumColor : chem.bottleColor, view: drum ? "drums" : "rack", liters: drum ? DRUM : BOTTLE };
 }
 const practiceItems = () => [
-  ...CHEMS.flatMap(c => c.bottles.map(name => makeItem(name, c))),
+  ...ALL.flatMap(c => c.bottles.map(name => makeItem(name, c))),
   ...DRUMS.map((id, i) => makeItem("Drum_" + (i + 1), chemOf(id))),
 ];
 const random = n => Math.floor(Math.random() * n);
@@ -70,7 +77,7 @@ let read = new Set(), answers = {}, openId, messageTimer, sheet, note, scene, ho
 const item = name => items.find(x => x.name === name);
 const itemsOf = c => items.filter(x => x.chem === c);
 const target = () => CHEMS[step - 1];
-const locked = x => CHEMS.indexOf(x.chem) + 1 < step;
+const locked = x => CHEMS.slice(0, Math.max(step - 1, 0)).includes(x.chem);
 const playing = () => step > 0 ? !!target() : read.size > 0;
 
 // 數量、管制量和正確答案。法規是「達管制量以上」，剛好等於也算
@@ -85,7 +92,7 @@ function facts(c) {
 }
 
 // ---- 中途存檔：關掉網頁或手機把分頁收掉，回來可以接著做
-const SAVE = "chem-inventory-progress";
+const SAVE = "chem-inventory-progress-2"; // 題目的化學品有增減就換名字，舊進度才不會對錯題
 let savedPart = -1; // 上次離開時停在判斷的第幾步，-1 是還沒開始判斷
 function save() {
   if (!scene) return;
@@ -101,8 +108,7 @@ function restore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE));
     const list = s?.items.map(([name, id]) => makeItem(name, chemOf(id)));
-    // 以前的測驗已經拿掉，它的進度不能接著做
-    if (!list || s.mode === "exam" || list.some(x => !x.chem)) return;
+    if (!list || list.some(x => !x.chem)) return;
     setLayout(list);
     ({ step, view, picked, hints, answers, openId } = s);
     read = new Set(s.read); savedPart = s.part;
@@ -161,7 +167,7 @@ function update() {
   const go = t && picked.length ? Object.keys(VIEW_NAMES).find(v => !seen.has(v)) : undefined;
   $("steps").innerHTML = stepList(["看文件", ...CHEMS.map(c => c.name)], step);
   $("goal-title").textContent = step === 0 ? "點選牆上的 SDS 安全資料表架" : !t ? "清點完成" : `點選所有的${t.name}（${t.look}）`;
-  $("goal-text").textContent = step === 0 ? `先看完 ${CHEMS.length} 份安全資料表和法規，再開始清點。`
+  $("goal-text").textContent = step === 0 ? `先看完 ${ALL.length} 份安全資料表和法規，再開始清點。`
     : !t ? "" : go ? `這裡找完後，按「${VIEW_NAMES[go]}」繼續找。` : picked.length && seen.size > 1 ? "兩區都找完後，按「數好了」。" : "兩區都要找。點一下看標籤，再點一次取消。";
   $("tools").hidden = $("views").hidden = !t;
   stage.dataset.view = view;
@@ -185,22 +191,27 @@ function update() {
 
 // 輪到下一種化學品時，先跳出視窗說明要做什麼。不說有幾個，數量要自己清點
 function showTask() {
-  const t = target(), s = sheet[t.id];
-  $("task-no").textContent = `第 ${step} 種，共 ${CHEMS.length} 種`;
-  $("task-title").textContent = `找出所有的${t.name}`;
-  $("task-img").src = "scene/textures/" + s.label;
-  $("task-img").alt = `${t.name}的標籤`;
-  $("task-steps").innerHTML = [
+  const t = target();
+  showGoal({ no: `第 ${step} 種，共 ${CHEMS.length} 種`, title: `找出所有的${t.name}`, chem: t.id, ok: "確認，開始找", steps: [
     `點選<b>${t.look}</b>、貼著<b>${t.name}</b>標籤的容器。`,
     `先找${VIEW_NAMES[view]}，再按「<b>${VIEW_NAMES[view === "rack" ? "drums" : "rack"]}</b>」切過去找。`,
-    "全部點完後，按「<b>數好了</b>」。"].map(x => `<li>${x}</li>`).join("");
+    "全部點完後，按「<b>數好了</b>」。"] });
+}
+// 說明現在要做什麼的視窗，兩關共用。chem 是要放標籤圖的化學品，沒有就不放圖
+function showGoal({ no, title, chem, steps, ok }) {
+  $("task-no").textContent = no;
+  $("task-title").textContent = title;
+  $("task-img").hidden = !chem;
+  if (chem) { $("task-img").src = "scene/textures/" + sheet[chem].label; $("task-img").alt = `${chemOf(chem).name}的標籤`; }
+  $("task-steps").innerHTML = steps.map(x => `<li>${x}</li>`).join("");
+  $("task-ok").textContent = ok;
   $("task").showModal();
 }
 
 function pick(x) {
   const t = target();
   if (step === 0) return say("先看完牆上的 SDS 文件，再來清點。");
-  if (!t || locked(x)) return showLabel(x, "已清點完成");
+  if (!t || locked(x)) return showLabel(x, locked(x) ? "已清點完成" : "這次不用清點");
   say("");
   if (x.chem !== t) {
     flash = { name: x.name, until: performance.now() + 700 };
@@ -407,7 +418,7 @@ function showResult() {
 }
 
 // ---- 文件架上的文件：安全資料表＋法規
-const DOCS = [...CHEMS.map(c => ({ id: c.id, name: c.name })), { id: "law", name: "法規" }];
+const DOCS = [...ALL.map(c => ({ id: c.id, name: c.name })), { id: "law", name: "法規" }];
 function sdsHtml(s) {
   const list = a => `<ul>${a.map(x => `<li>${x}</li>`).join("")}</ul>`;
   // 螢光標示判斷時會用到的：主要危害碼、閃火點，用公斤算的才標比重
@@ -582,7 +593,7 @@ update();
   if (!response.ok) throw new Error("sds.json 讀取失敗");
   const data = await response.json();
   sheet = Object.fromEntries(data.items.map(x => [x.id, x])); note = data.note;
-  scene = await loadScene($("c"), CHEMS.map(c => sheet[c.id].label), done => { $("load-bar").value = done; });
+  scene = await loadScene($("c"), ALL.map(c => sheet[c.id].label), done => { $("load-bar").value = done; });
   setLayout(practiceItems());
   restore();
   $("load").hidden = true;

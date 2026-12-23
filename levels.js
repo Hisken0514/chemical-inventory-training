@@ -12,6 +12,7 @@ const MAP_MISSES = 2;
 const CODES = [
   ["A-001", "ipa", "易燃液體"],
   ["A-002", "acetone", "易燃液體"],
+  ["A-003", "ethanol", "易燃液體"],
   ["B-001", "h2o2", "氧化性液體"],
 ];
 // ==========================
@@ -30,7 +31,7 @@ const BRIEFS = {
     "點牆上的 SDS 架，看完安全資料表和法規。",
     "到置物架和鐵桶區，點選指定的化學品，點完按「數好了」。",
     "判斷它屬於第幾類、算出現有量，再看有沒有達到管制量。"] },
-  map: { goal: `配置圖少了一些項目，把它補齊。點錯 ${MAP_MISSES} 次以內就過關。`, tip: "看配置圖<b>上方的提示</b>，會寫現在要做什麼。忘記規定時，打開下面的「查圖面規定」。", steps: [
+  map: { goal: `配置圖少了一些項目，把它補齊。點錯 ${MAP_MISSES} 次以內就過關。`, tip: "看配置圖<b>上方的提示</b>，會寫現在要做什麼。忘記規定時，看圖下面的「查圖面規定」。", steps: [
     "看配置圖，找出缺少的項目。",
     "點選要補上的項目。有些還要在圖上點出位置。",
     "全部補齊後，按「看結果」。"] },
@@ -79,45 +80,61 @@ function openLevel(id) {
 // ---- 第 2 關：圖面依場景實際位置繪製，1 公尺 = 100 單位，房間 6 × 5 公尺
 const SPOT_NAMES = { rack: "置物架", drums: "鐵桶區", desk: "辦公桌", bin: "廢棄物桶", door: "出入口" };
 // fresh：剛補上去的項目，閃幾下讓人看到補在哪裡
-function planSvg(has, asking, codes = has.goods, fresh = "") {
+// zones：可以點的框；hint：點錯後用箭頭指出來的框
+function planSvg(has, zones, codes = has.goods, fresh = "", hint = "") {
   const g = id => `<g${id === fresh ? ' class="fresh"' : ""}>`;
   const tag = (x, y, list) => list.map((t, i) => `<g><circle cx="${x + i * 86}" cy="${y}" r="8" fill="#d22"/><text x="${x + 12 + i * 86}" y="${y + 7}" class="code">${t}</text></g>`).join("");
-  const zone = (id, x, y, w, h) => `<rect class="zone" data-zone="${id}" role="button" tabindex="0" aria-label="${SPOT_NAMES[id]}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`;
+  // 小綠人用場景裡的安全門標示，只取左邊的人和門
+  const exit = (x, y, size) => `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 300 300"><image href="scene/textures/exit_sign.png" width="720" height="300"/></svg>`;
+  const zone = (id, x, y, w, h) => `${id === hint ? `<path class="point-here" d="M${x + w / 2 - 22} ${y - 40}h44l-22 34z"/>` : ""}<rect class="zone${id === hint ? " hint" : ""}" data-zone="${id}" role="button" tabindex="0" aria-label="${SPOT_NAMES[id]}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`;
   return `<svg class="plan" viewBox="-330 -362 660 716" role="group" aria-label="化學品儲藏室配置圖">
     <defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0a7a3c"/></marker></defs>
     <rect x="-330" y="-362" width="660" height="716" fill="#fff"/>
     <path d="M-330 -350H330M-330 -296H330" stroke="#888" stroke-width="2"/><text x="-200" y="-315">廠區道路</text>
     <path d="M-120 -255H-306V255H306V-255H-10" fill="none" stroke="#222" stroke-width="10"/>
     <path d="M-120 -255A110 110 0 0 1 -10 -145V-255" fill="none" stroke="#222" stroke-width="2"/>
-    <rect x="-120" y="-262" width="110" height="14" fill="#999"/>
     <g fill="#eef1f3" stroke="#222" stroke-width="2"><rect x="16" y="-248" width="152" height="52"/><rect x="-214" y="-249" width="58" height="70"/><rect x="-295" y="-161" width="70" height="121"/>
       ${[140, 0, -140].slice(0, Math.ceil(DRUMS.length / 2)).map(x => `<rect x="${x - 65}" y="171" width="130" height="68"/>`).join("")}${DRUMS.map((d, i) => `<circle cx="${140 - (i >> 1) * 140 + (i % 2 ? -31 : 31)}" cy="205" r="29"/>`).join("")}</g>
     <path d="M-142 -248h14v26h-14z" fill="#d22"/>
+    ${exit(-124, -292, 46)}
     <text x="180" y="-212">置物架</text><text x="-212" y="-155">廢棄物桶</text><text x="-216" y="-92">辦公桌</text><text x="0" y="${has.goods ? 126 : 158}" text-anchor="middle">鐵桶區</text>
     ${has.route ? `${g("route")}<g fill="none" stroke="#0a7a3c" stroke-width="7" stroke-dasharray="18 10"><path d="M0 ${has.goods ? 96 : 125}V-60L-62 -120V-282" marker-end="url(#head)"/><path d="M-215 -60H-62"/></g><text x="14" y="20" class="route">逃生路線</text></g>` : ""}
     ${has.goods ? g("goods") + tag(20, -172, codesAt("rack")) + tag(codesAt("drums").length * -43, 152, codesAt("drums")) + "</g>" : ""}
     ${codes ? `<g class="codes"><rect x="-290" y="-28" width="226" height="${38 + CODES.length * 29}" fill="#fff" stroke="#222" stroke-width="2"/><text x="-278" y="0">代碼說明</text>${CODES.map(([code, id], i) => `<text x="-278" y="${29 + i * 29}" class="code">${code}</text><text x="-196" y="${29 + i * 29}">${chemOf(id).name}</text>`).join("")}</g>` : ""}
     ${has.north ? `${g("north")}<g transform="translate(250 -20)"><path d="M0 44V-30M-28 14H28" stroke="#222" stroke-width="4"/><path d="M0 -50L13 -20H-13z" fill="#222"/><text x="0" y="-58" text-anchor="middle">北</text></g></g>` : ""}
     ${has.scale ? `${g("scale")}<path d="M150 312V322H300V312M200 322V314M250 322V314" fill="none" stroke="#222" stroke-width="4"/><text x="150" y="304" text-anchor="middle">0</text><text x="284" y="304" text-anchor="middle">1.5 m</text></g>` : ""}
-    <g transform="translate(-306 0)"><text x="0" y="304">圖例</text><rect x="58" y="288" width="34" height="14" fill="#999"/><text x="100" y="304">緊急出口</text><path d="M212 281h14v26h-14z" fill="#d22"/><text x="234" y="304">滅火器</text>
+    <g transform="translate(-306 0)"><text x="0" y="304">圖例</text>${exit(62, 279, 30)}<text x="100" y="304">緊急出口</text><path d="M212 281h14v26h-14z" fill="#d22"/><text x="234" y="304">滅火器</text>
       ${has.goods ? '<circle cx="66" cy="334" r="8" fill="#d22"/><text x="82" y="342">危險物品</text>' : ""}${has.route ? '<path d="M196 334h48" stroke="#0a7a3c" stroke-width="7" stroke-dasharray="14 8"/><text x="252" y="342">逃生路線</text>' : ""}</g>
-    ${asking ? zone("rack", 4, -252, 176, 92) + zone("drums", -212, 138, 424, 110) + zone("desk", -302, -168, 104, 134) + zone("bin", -226, -252, 82, 84) + zone("door", -124, -292, 124, 122) : ""}
+    ${zones ? zone("rack", 4, -252, 176, 92) + zone("drums", -212, 138, 424, 110) + zone("desk", -302, -168, 104, 134) + zone("bin", -226, -252, 82, 84) + zone("door", -124, -292, 124, 122) : ""}
   </svg>`;
 }
 
-// 選了之後還要在圖上點位置的項目：[正確位置, 題目, 答對說明]
+// 選了之後還要在圖上點位置的項目：zone 正確位置、title 題目、clues 提示、why 答對說明
+const TAP = "到圖上點選<b>閃爍的黃色框</b>，只有一個是對的。";
 const PLACE = {
-  route: [["door", "逃生路線要通往哪裡？點選圖上的位置。"]],
-  goods: [["rack", "過氧化氫（B-001）放在哪裡？點選圖上的位置。", "過氧化氫只有瓶裝，放在置物架。"], ["drums", "丙酮（A-002）放在哪裡？點選圖上的位置。"]],
+  route: [{ zone: "door", title: "逃生路線要通往哪裡？", why: "逃生路線要通到出入口。",
+    clues: ["發生火災時，人要從哪裡離開這個房間？", "找圖上有<b>小綠人</b>標示的地方。"] }],
+  goods: [
+    { zone: "rack", chem: "h2o2", title: "過氧化氫（B-001）放在哪裡？", why: "過氧化氫放在置物架。",
+      clues: ["第 1 關清點過，它是<b>黃色的瓶子</b>。", "瓶子放在<b>架子</b>上，鐵桶放在地上的棧板。"] },
+    { zone: "drums", chem: "acetone", title: "丙酮（A-002）放在哪裡？", why: "丙酮放在鐵桶區。",
+      clues: ["第 1 關清點過，它是<b>紅色的大鐵桶</b>。", "圖上的<b>圓圈</b>就是鐵桶。"] }],
 };
+// 跳出視窗說明要在圖上點哪一種位置
+function askPlace(done = "") {
+  const all = PLACE[adding], { title, chem, clues } = asking[0];
+  hint = "";
+  drawMap();
+  showGoal({ no: `${done}${all.length > 1 ? `第 ${all.length - asking.length + 1} 個，共 ${all.length} 個` : "在圖上標出位置"}`, title, chem, ok: "確認，到圖上點", steps: [...clues, TAP] });
+}
 // has：已補上的項目；asking：還要在圖上點的位置；adding：正在補的項目；tried：點錯過的項目
-let has, asking, adding, wrong, tried;
+let has, asking, adding, wrong, tried, hint;
 const complete = () => MAP_ITEMS.every(([id, , state]) => state !== "missing" || has[id]);
 // 說明固定顯示在按鈕上方，不用捲動
 const mapSay = (ok, text) => ($("lv-note").innerHTML = `<b class="${ok ? "good" : "miss"}">${ok ? "答對" : "答錯"}</b>　${text}`);
 
 function startMap() {
-  has = {}; asking = []; adding = undefined; wrong = 0; tried = new Set();
+  has = {}; asking = []; adding = undefined; hint = ""; wrong = 0; tried = new Set();
   // 背景是第 1 關的畫面，上方的文字換成這一關
   $("steps").innerHTML = ""; $("goal-title").textContent = "第 2 關　圖面找缺失"; $("goal-text").textContent = "補上配置圖缺少的項目。";
   $("tools").hidden = $("views").hidden = true;
@@ -125,15 +142,15 @@ function startMap() {
   $("lv-title").textContent = "第 2 關　圖面找缺失";
   $("lv-body").innerHTML = `<p class="sub">化學品儲藏室配置圖，準備附在申報資料裡。</p><h3 id="lv-ask" aria-live="polite"></h3>
     <div class="plan-wrap"><div id="lv-plan"></div><div class="choices items">${shuffle(MAP_ITEMS.map((x, i) => i)).map(i => `<button type="button" data-item="${i}">${MAP_ITEMS[i][1]}<small></small></button>`).join("")}</div></div>
-    ${lookup("查圖面規定", ["圖", "要標示"], [["危險物品配置圖", "周邊道路、建築物方位、相對位置、危險物品放置位置"], ["機械設備配置圖", "建築物方位、通道路線、機械設備配置範圍"], ["兩張都要", "實際距離或比例尺、重要圖例、方位"]])}`;
+    ${lookup("查圖面規定", ["圖", "要標示"], [["危險物品配置圖", "周邊道路、建築物方位、相對位置、危險物品放置位置"], ["機械設備配置圖", "建築物方位、通道路線、機械設備配置範圍"], ["兩張都要", "實際距離或比例尺、重要圖例、方位"]], true)}`;
   $("lv-note").textContent = "";
   $("lv-ok").hidden = true;
   drawMap();
   $("lv-scroll").scrollTop = 0;
 }
 function drawMap(fresh) {
-  $("lv-plan").innerHTML = planSvg(has, asking.length > 0, has.goods || adding === "goods", fresh);
-  $("lv-ask").textContent = asking.length ? asking[0][1] : complete() ? "配置圖補齊了。" : "這張配置圖缺少什麼？點選要補上的項目。";
+  $("lv-plan").innerHTML = planSvg(has, asking.length > 0, has.goods || adding === "goods", fresh, hint);
+  $("lv-ask").innerHTML = asking.length ? `${asking[0].title}<br>點選閃爍的黃色框。` : complete() ? "配置圖補齊了。" : "圖上缺少什麼？點選項目補上。";
   for (const b of $("lv-body").querySelectorAll("[data-item]")) {
     const [id, , state] = MAP_ITEMS[b.dataset.item];
     b.disabled = asking.length > 0 || !!has[id] || tried.has(id) || complete();
@@ -143,13 +160,13 @@ function drawMap(fresh) {
     b.setAttribute("aria-pressed", id === adding);
   }
 }
-function putItem(id) {
-  has[id] = true; adding = undefined;
+function putItem(id, why = "") {
+  has[id] = true; adding = undefined; hint = "";
   drawMap(id);
   // 小手機選項在圖的下面，補上後捲回去，才看得到補在哪裡
   $("lv-plan").scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
   const left = MAP_ITEMS.filter(([k, , state]) => state === "missing" && !has[k]).length;
-  mapSay(true, left ? `已經補到圖上，還缺 ${left} 項。` : "缺少的都補齊了。");
+  mapSay(true, why + (left ? `已經補到圖上，還缺 ${left} 項。` : "缺少的都補齊了。"));
   if (left) return;
   $("lv-ok").hidden = false;
   $("lv-ok").textContent = "看結果";
@@ -165,17 +182,21 @@ function tapItem(i) {
   $("lv-note").textContent = "";
   if (!PLACE[id]) return putItem(id);
   adding = id; asking = [...PLACE[id]];
-  drawMap();
-  if (id === "goods") $("lv-note").textContent = "代碼就是申報表上的編號：A 是易燃液體，B 是氧化性液體。";
+  askPlace();
   $("lv-ask").scrollIntoView({ block: "nearest" });
 }
 function tapZone(zone) {
-  const [right, , why] = asking[0];
-  if (zone !== right) return mapMiss(`這裡是${SPOT_NAMES[zone]}。再看一次圖。`);
+  const { zone: right, why } = asking[0];
+  if (zone !== right) {
+    hint = right; // 點錯一次就直接用箭頭指出來
+    drawMap();
+    $("lv-plan").querySelector(".hint").scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" }); // 橫式手機要捲動才看得到
+    return mapMiss(`這裡是${SPOT_NAMES[zone]}。看箭頭指的地方。`);
+  }
   asking.shift();
-  if (!asking.length) return putItem(adding);
-  drawMap();
-  mapSay(true, why);
+  $("lv-note").textContent = "";
+  if (!asking.length) return putItem(adding, why);
+  askPlace(`答對！${why}`);
 }
 // 過關時跳出通關提示，疊在結果畫面上面
 let clearNext;
