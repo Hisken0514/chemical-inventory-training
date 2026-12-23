@@ -141,6 +141,7 @@ function startMap() {
   hideLabel(); say("");
   $("lv-title").textContent = "第 2 關　圖面找缺失";
   $("lv-body").innerHTML = `<p class="sub">化學品儲藏室配置圖，準備附在申報資料裡。</p><h3 id="lv-ask" aria-live="polite"></h3>
+    <button id="lv-rule" type="button">不確定缺什麼？下方有<span>選項和</span>圖面規定 ▼</button>
     <div class="plan-wrap"><div id="lv-plan"></div><div class="choices items">${shuffle(MAP_ITEMS.map((x, i) => i)).map(i => `<button type="button" data-item="${i}">${MAP_ITEMS[i][1]}<small></small></button>`).join("")}</div></div>
     ${lookup("查圖面規定", ["圖", "要標示"], [["危險物品配置圖", "周邊道路、建築物方位、相對位置、危險物品放置位置"], ["機械設備配置圖", "建築物方位、通道路線、機械設備配置範圍"], ["兩張都要", "實際距離或比例尺、重要圖例、方位"]], true)}`;
   $("lv-note").textContent = "";
@@ -151,6 +152,7 @@ function startMap() {
 function drawMap(fresh) {
   $("lv-plan").innerHTML = planSvg(has, asking.length > 0, has.goods || adding === "goods", fresh, hint);
   $("lv-ask").innerHTML = asking.length ? `${asking[0].title}<br>點選閃爍的黃色框。` : complete() ? "配置圖補齊了。" : "圖上缺少什麼？點選項目補上。";
+  $("lv-rule").hidden = asking.length > 0 || complete();
   for (const b of $("lv-body").querySelectorAll("[data-item]")) {
     const [id, , state] = MAP_ITEMS[b.dataset.item];
     b.disabled = asking.length > 0 || !!has[id] || tried.has(id) || complete();
@@ -177,7 +179,7 @@ function tapItem(i) {
   if (state !== "missing") {
     tried.add(id);
     drawMap();
-    return mapMiss(state === "there" ? `圖上已經有${name}了。` : `配置圖沒有規定要放${name}。`);
+    return mapMiss(state === "there" ? `圖上已經有${name}了。` : `沒有規定要放${name}，可以看下方的圖面規定。`);
   }
   $("lv-note").textContent = "";
   if (!PLACE[id]) return putItem(id);
@@ -251,6 +253,11 @@ $("lv-law").onclick = () => {
 };
 $("ref-ok").onclick = () => $("ref").close();
 $("lv-body").onclick = e => {
+  if (e.target.closest("#lv-rule")) {
+    const rule = $("lv-body").querySelector(".lookup");
+    rule.open = true;
+    return rule.scrollIntoView({ block: "end", behavior: calm.matches ? "auto" : "smooth" });
+  }
   const b = e.target.closest("[data-item],[data-zone]");
   if (!b) return;
   if (b.dataset.zone) tapZone(b.dataset.zone); else tapItem(+b.dataset.item);
