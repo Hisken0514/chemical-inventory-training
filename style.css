@@ -91,7 +91,8 @@ dialog footer { display:flex; justify-content:flex-end; gap:10px; padding:12px 2
 
 .card { --w:560px; }
 .card[open] { display:flex; flex-direction:column; }
-.card .scroll { flex:1; overflow-y:auto; padding:20px 24px; outline:none; }
+/* 用 auto 不用 0%：視窗高度由內容決定時，iPhone 的 Safari 可能把 0% 當成 0，內容會被壓扁 */
+.card .scroll { flex:1 1 auto; overflow-y:auto; padding:20px 24px; outline:none; }
 .card h2 { font-size:24px; line-height:1.3; } .card h3 { font-size:17px; margin:18px 0 8px; }
 .card .sub { color:var(--muted); font-size:15px; }
 .pass { font-size:34px; font-weight:700; line-height:1.3; text-align:center; animation:pop .4s ease-out; }
