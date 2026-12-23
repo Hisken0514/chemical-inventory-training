@@ -7,7 +7,7 @@ const LAW = {
   petro1w: { group: 4, name: "第一石油類（水溶性）", limit: 400, unit: "L" },
   oxidizer: { group: 6, name: "過氧化氫", limit: 300, unit: "kg" },
 };
-// 清點順序。bottles 是練習時置物架上要放的瓶子，可用編號：下層 01–08、上層 17–24，都是前排由左到右。
+// 清點順序。bottles 是置物架上要放的瓶子，可用編號：下層 01–08、上層 17–24，都是前排由左到右。
 // bottleColor、drumColor 是平常的瓶色和桶色，沒寫就代表沒有這種包裝（過氧化氫碰到金屬會加速分解，不放鐵桶）
 const CHEMS = [
   {
@@ -28,10 +28,8 @@ const CHEMS = [
     why: "閃火點 −20 °C，是易燃液體；不屬於醇類，又能和水互溶，管制量看「第一石油類」的水溶性液體。",
   },
 ];
-// 練習時鐵桶區由左到右。測驗也是這麼多桶，種類隨機
+// 鐵桶區由左到右
 const DRUMS = ["acetone", "ipa", "acetone", "ethanol", "ipa", "acetone"];
-// 測驗：每種最多幾瓶（架上 16 個位置，3 種瓶裝，最多填 5）；瓶子和鐵桶各有幾個故意換成別種的顏色
-const MAX_BOTTLES = 4, TRAPS = 1;
 // 過關標準：第 1 關共 16 題（4 種 × 清點、類別、現有量、管制量），至少要答對幾題
 const PASS_SCORE = 12;
 // 取景範圍 [左, 下, 右, 上]，單位公尺。room 是看文件時的整面牆；rack、drums 會自動縮放到不被按鈕和標籤卡擋住
@@ -57,10 +55,9 @@ const LIMIT_TABLE = [
 
 // ---- 現場的容器
 const chemOf = id => CHEMS.find(c => c.id === id);
-const usualColor = (chem, drum) => drum ? chem.drumColor : chem.bottleColor;
-function makeItem(name, chem, color) {
+function makeItem(name, chem) {
   const drum = name.startsWith("Drum_");
-  return { name, chem, color: color ?? usualColor(chem, drum), view: drum ? "drums" : "rack", liters: drum ? DRUM : BOTTLE };
+  return { name, chem, color: drum ? chem.drumColor : chem.bottleColor, view: drum ? "drums" : "rack", liters: drum ? DRUM : BOTTLE };
 }
 const practiceItems = () => [
   ...CHEMS.flatMap(c => c.bottles.map(name => makeItem(name, c))),
@@ -71,22 +68,8 @@ function shuffle(list) {
   for (let i = list.length - 1; i > 0; i--) { const j = random(i + 1); [list[i], list[j]] = [list[j], list[i]]; }
   return list;
 }
-// 測驗的擺放：每種包裝裡的每一種化學品都至少有一個，其餘隨機
-function examItems() {
-  const bottled = CHEMS.filter(c => c.bottleColor), drummed = CHEMS.filter(c => c.drumColor);
-  const slots = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 17, 18, 19, 20, 21, 22, 23, 24]);
-  const bottles = bottled.flatMap(c => Array.from({ length: 1 + random(MAX_BOTTLES) }, () => makeItem("Bottle_" + String(slots.pop()).padStart(2, "0"), c)));
-  const kinds = shuffle([...drummed, ...Array.from({ length: DRUMS.length - drummed.length }, () => drummed[random(drummed.length)])]);
-  const drums = kinds.map((c, i) => makeItem("Drum_" + (i + 1), c));
-  for (const [list, chems, drum] of [[bottles, bottled, false], [drums, drummed, true]])
-    for (const x of shuffle([...list]).slice(0, TRAPS)) x.color = usualColor(shuffle(chems.filter(c => c !== x.chem))[0], drum);
-  return [...bottles, ...drums];
-}
-const isTrap = x => String(x.color) !== String(usualColor(x.chem, x.view === "drums"));
-
-// mode：practice = 固定擺放，點錯馬上說；exam = 隨機擺放，按「數好了」才對答案
-// step：0 = 看文件，1..N = 清點並判斷第 N 種，N+1 = 完成。bad：剛才多點的，標 ✗
-let mode = "practice", items = [], step = 0, view = "rack", picked = [], bad = [], hinted = [], hints = 0;
+// step：0 = 看文件，1..N = 清點並判斷第 N 種，N+1 = 完成
+let items = [], step = 0, view = "rack", picked = [], hinted = [], hints = 0;
 let read = new Set(), answers = {}, openId, messageTimer, sheet, note, scene, hover = "", flash = {};
 const item = name => items.find(x => x.name === name);
 const itemsOf = c => items.filter(x => x.chem === c);
@@ -113,18 +96,19 @@ function save() {
   try {
     if (!playing()) return localStorage.removeItem(SAVE);
     localStorage.setItem(SAVE, JSON.stringify({
-      mode, step, view, picked, hints, answers, openId, read: [...read], part: $("judge").open ? PARTS.indexOf(part) : savedPart,
-      items: items.map(x => [x.name, x.chem.id, x.color]),
+      step, view, picked, hints, answers, openId, read: [...read], part: $("judge").open ? PARTS.indexOf(part) : savedPart,
+      items: items.map(x => [x.name, x.chem.id]),
     }));
   } catch { /* 無痕模式存不了，不影響遊戲 */ }
 }
 function restore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE));
-    const list = s?.items.map(([name, id, color]) => makeItem(name, chemOf(id), color));
-    if (!list || list.some(x => !x.chem)) return;
+    const list = s?.items.map(([name, id]) => makeItem(name, chemOf(id)));
+    // 以前的測驗已經拿掉，它的進度不能接著做
+    if (!list || s.mode === "exam" || list.some(x => !x.chem)) return;
     setLayout(list);
-    ({ mode, step, view, picked, hints, answers, openId } = s);
+    ({ step, view, picked, hints, answers, openId } = s);
     read = new Set(s.read); savedPart = s.part;
   } catch { /* 存檔壞了就當作沒有 */ }
 }
@@ -172,13 +156,13 @@ const hideLabel = () => { $("label").hidden = true; };
 const stepList = (names, now) => names.map((n, i) =>
   `<li class="${i < now ? "done" : i === now ? "now" : ""}"${i === now ? ' aria-current="step"' : ""}>${i < now ? "✓ " : ""}${n}</li>`).join("");
 function update() {
-  const t = target(), exam = mode === "exam";
+  const t = target();
   $("steps").innerHTML = stepList(["看文件", ...CHEMS.map(c => c.name)], step);
-  $("goal-title").textContent = step === 0 ? "點選牆上的 SDS 安全資料表架" : !t ? "清點完成" : exam ? `找出兩區所有的${t.name}` : `點選所有的${t.name}（${t.look}）`;
+  $("goal-title").textContent = step === 0 ? "點選牆上的 SDS 安全資料表架" : !t ? "清點完成" : `點選所有的${t.name}（${t.look}）`;
   $("goal-text").textContent = step === 0 ? `先看完 ${CHEMS.length} 份安全資料表和法規，再開始清點。`
-    : !t ? "" : exam ? "顏色不一定對。點一下看標籤，再點一次取消。" : "兩區都要找。點一下看標籤，再點一次取消。";
+    : !t ? "" : "兩區都要找。點一下看標籤，再點一次取消。";
   $("tools").hidden = $("views").hidden = !t;
-  stage.dataset.mode = mode; stage.dataset.view = view;
+  stage.dataset.view = view;
   $("tally").innerHTML = `已點 <b>${picked.length}</b> 個`;
   for (const b of $("views").children) {
     b.setAttribute("aria-pressed", b.dataset.view === view);
@@ -187,11 +171,11 @@ function update() {
   for (const el of Object.values(spots)) el.hidden = el.dataset.view !== view;
   spots.SDS_Holder.querySelector(".arrow").textContent = step === 0 ? "▼" : "";
   for (const x of items) {
-    const el = spots[x.name], n = picked.indexOf(x.name) + 1, miss = bad.includes(x.name);
-    el.querySelector(".num").textContent = locked(x) ? "✓" : miss ? "✗" : n || "";
-    el.querySelector(".num").className = `num ${locked(x) ? "done" : miss ? "bad" : ""}`;
+    const el = spots[x.name], n = picked.indexOf(x.name) + 1;
+    el.querySelector(".num").textContent = locked(x) ? "✓" : n || "";
+    el.querySelector(".num").className = `num ${locked(x) ? "done" : ""}`;
     el.querySelector(".arrow").textContent = hinted.includes(x.name) ? "▼" : "";
-    el.setAttribute("aria-label", `${x.chem.name} ${x.liters} L${locked(x) ? "，已清點完成" : miss ? "，多點的" : n ? "，已點選" : ""}`);
+    el.setAttribute("aria-label", `${x.chem.name} ${x.liters} L${locked(x) ? "，已清點完成" : n ? "，已點選" : ""}`);
   }
   save();
 }
@@ -204,7 +188,7 @@ function showTask() {
   $("task-img").src = "scene/textures/" + s.label;
   $("task-img").alt = `${t.name}的標籤`;
   $("task-steps").innerHTML = [
-    mode === "exam" ? `點選貼著<b>${t.name}</b>標籤的容器。容器顏色不一定對，要看標籤。` : `點選<b>${t.look}</b>、貼著<b>${t.name}</b>標籤的容器。`,
+    `點選<b>${t.look}</b>、貼著<b>${t.name}</b>標籤的容器。`,
     "<b>置物架</b>和<b>鐵桶區</b>都要找，按畫面上的按鈕切換。",
     "全部點完後，按「<b>數好了</b>」。"].map(x => `<li>${x}</li>`).join("");
   $("task").showModal();
@@ -215,8 +199,7 @@ function pick(x) {
   if (step === 0) return say("先看完牆上的 SDS 文件，再來清點。");
   if (!t || locked(x)) return showLabel(x, "已清點完成");
   say("");
-  bad = [];
-  if (mode === "practice" && x.chem !== t) {
+  if (x.chem !== t) {
     flash = { name: x.name, until: performance.now() + 700 };
     update();
     return showLabel(x, `不是${t.name}`, "miss");
@@ -232,19 +215,17 @@ function confirmCount() {
   const t = target();
   if (!picked.length) return say(`先點選現場的${t.name}。`);
   const left = itemsOf(t).filter(x => !picked.includes(x.name)).length;
-  bad = picked.filter(n => item(n).chem !== t);
-  const ok = !left && !bad.length;
+  const ok = !left;
   (answers[t.id] ??= {}).count ??= ok; // 只有第一次計分，數錯可以補
   hideLabel();
   if (ok) { say(""); return openJudge(t); }
-  picked = picked.filter(n => !bad.includes(n));
-  update();
-  say([left && `漏了 ${left} 個`, bad.length && `多點了 ${bad.length} 個（標 ✗）`].filter(Boolean).join("，") + "。兩區都再看一次。");
+  say(`漏了 ${left} 個。兩區都再看一次。`);
+  save();
 }
 
 function giveHint() {
   const t = target(), left = itemsOf(t).filter(x => !picked.includes(x.name));
-  if (!left.length) return say(picked.length > itemsOf(t).length ? `${t.name}都點到了，但是有多點的，看標籤把它取消。` : "都點到了，按「數好了」。");
+  if (!left.length) return say("都點到了，按「數好了」。");
   // 一次只指一個；還沒點它之前再按，指的還是同一個，不重複計次
   let x = left.find(x => hinted.includes(x.name));
   if (!x) { x = left.find(x => x.view === view) ?? left[0]; hinted = [x.name]; hints++; }
@@ -362,8 +343,8 @@ function submitJudge() {
     if (n < 2) return showPart(n + 1);
     $("judge").close();
     picked = []; hinted = []; step++; resetZoom();
-    // 練習時，下一種沒有瓶裝就直接切到鐵桶區
-    if (target() && mode === "practice") view = itemsOf(target())[0].view;
+    // 下一種沒有瓶裝就直接切到鐵桶區
+    if (target()) view = itemsOf(target())[0].view;
     update();
     if (target()) showTask(); else showResult();
     return;
@@ -410,16 +391,12 @@ function showResult() {
   $("result-sub").textContent = `${hints ? `用了 ${hints} 次提示。` : ""}答對 ${PASS_SCORE} 題以上就過關。`;
   $("rows").innerHTML = all.map(({ c, f, a }) => `<tr${f.over ? ' class="over-row"' : ""}><td>${c.name}</td>${cell(a.count, f.count + " 個")}${cell(a.group, KIND(f.law.group))}
     ${cell(a.amount, f.text)}<td>${f.law.limit} ${f.law.unit}</td>${f.over ? `<td><span class="${a.over ? "good" : "miss"}">${a.over ? "✓" : "✗"}</span> <b class="over">⚠ 達到</b></td>` : cell(a.over, "沒達到")}</tr>`).join("");
-  const over = all.filter(({ f }) => f.over), traps = items.filter(isTrap);
-  $("traps").hidden = !traps.length;
-  $("traps").textContent = `這次有 ${traps.length} 個容器的顏色和平常不一樣，裡面是${[...new Set(traps.map(x => x.chem.name))].join("、")}。容器裝什麼，以標籤為準。`;
+  const over = all.filter(({ f }) => f.over);
   $("warn").hidden = !over.length;
   $("warn").innerHTML = `<h3>⚠ 警告：要申報</h3><p><b>${over.map(({ c, f }) => `${c.name} ${f.text}`).join("、")}</b>，達到管制量。</p><p>工廠要在達到管制量的次日起 <b>10 日內</b>，向縣市主管機關申報。</p>`;
-  $("restart").textContent = mode === "exam" ? "再測一次" : "再練習一次";
-  $("next").textContent = mode === "exam" ? "下一關" : "去測驗";
   // 沒過關就先建議再做一次
   $("restart").classList.toggle("primary", !pass); $("next").classList.toggle("primary", pass);
-  if (pass) passLevel(mode);
+  if (pass) passLevel("practice");
   $("result").showModal();
   $("result-scroll").scrollTop = 0;
 }
@@ -462,11 +439,11 @@ function nextDoc() {
   if (step === 0) { step = 1; resetZoom(); update(); showTask(); }
 }
 
-// skipDocs：直接從清點開始。測驗和「再練習一次」不用重翻文件
-function start(newMode, skipDocs = newMode === "exam") {
-  mode = newMode; step = skipDocs ? 1 : 0; view = "rack"; picked = []; bad = []; hinted = []; hints = 0; answers = {}; savedPart = -1;
+// skipDocs：直接從清點開始。「再練習一次」不用重翻文件
+function start(skipDocs = false) {
+  step = skipDocs ? 1 : 0; view = "rack"; picked = []; hinted = []; hints = 0; answers = {}; savedPart = -1;
   read = new Set(skipDocs ? DOCS.map(d => d.id) : []);
-  setLayout(mode === "exam" ? examItems() : practiceItems());
+  setLayout(practiceItems());
   resetZoom();
   $("result").close();
   hideLabel();
@@ -485,7 +462,7 @@ $("task-ok").onclick = () => $("task").close();
 $("hint").onclick = giveHint;
 $("judge-law").onclick = $("readlaw").onclick = () => openDoc("law");
 $("judge-ok").onclick = submitJudge;
-$("restart").onclick = () => start(mode, true);
+$("restart").onclick = () => start(true);
 for (const id of ["judge", "result"]) $(id).addEventListener("cancel", e => e.preventDefault());
 // 看資料的視窗，點外面也能關
 for (const id of ["doc", "ref", "fullhelp"]) $(id).addEventListener("click", e => { if (e.target.id === id) $(id).close(); });
@@ -558,13 +535,13 @@ $("unzoom").onclick = resetZoom;
 
 // ---- 畫面：看文件時拍整面牆，清點時自動拉近；切換置物架和鐵桶區時直接換畫面
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const GREEN = [0.2, 0.85, 0.4], BLUE = [0.25, 0.75, 1], AMBER = [1, 0.72, 0.1], RED = [1, 0.2, 0.12], WHITE = [1, 1, 1];
+const GREEN = [0.2, 0.85, 0.4], AMBER = [1, 0.72, 0.1], RED = [1, 0.2, 0.12], WHITE = [1, 1, 1];
 let shot = SHOTS.room.slice(), shownView = "rack", last = 0, drawn;
-// 物件要疊什麼顏色：紅 = 點錯，黃色閃爍 = 提示，白 = 滑鼠移到上面。已點選的，練習是綠色；測驗還不知道對錯，用藍色
+// 物件要疊什麼顏色：紅 = 點錯，黃色閃爍 = 提示，白 = 滑鼠移到上面。綠 = 已點選
 function tint(name, now) {
-  if (bad.includes(name) || (name === flash.name && now < flash.until)) return RED;
+  if (name === flash.name && now < flash.until) return RED;
   if (name === "SDS_Holder" ? step === 0 : hinted.includes(name)) return calm.matches || Math.sin(now / 220) > -0.3 ? AMBER : null;
-  return picked.includes(name) ? (mode === "exam" ? BLUE : GREEN) : name === hover ? WHITE : null;
+  return picked.includes(name) ? GREEN : name === hover ? WHITE : null;
 }
 // 讓取景範圍剛好放進 #free（扣掉按鈕和標籤卡的空位，位置寫在 style.css），回傳整個畫面要拍的範圍
 function fitFree([left, bottom, right, top]) {

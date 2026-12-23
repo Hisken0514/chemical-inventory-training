@@ -31,7 +31,6 @@ h1 { font-size:23px; line-height:1.3; text-wrap:balance; }
 
 main { grid-area:main; min-height:0; display:flex; }
 #stage { --pick:var(--ok); --label:min(22dvh,180px); touch-action:none; position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; user-select:none; -webkit-user-select:none; }
-#stage[data-mode=exam] { --pick:#5cc8ff; } /* 測驗時點了還不知道對錯，不用綠色 */
 #c { position:absolute; inset:0; width:100%; height:100%; display:block; }
 /* 3D 物件會縮放到剛好放進這一塊，四周留給按鈕和標籤卡。--label 是標籤圖的高度 */
 #free { position:absolute; inset:64px calc(min(23%,340px) + 2.5%) 10px max(10px,env(safe-area-inset-left)); pointer-events:none; }
@@ -43,7 +42,7 @@ main { grid-area:main; min-height:0; display:flex; }
 .spot span { position:absolute; left:50%; bottom:100%; transform:translateX(-50%); font-weight:700; line-height:1; pointer-events:none; }
 .spot span:empty { display:none; }
 .spot .num { bottom:auto; top:4px; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--pick); color:#08200f; font-size:18px; box-shadow:0 0 0 2px #0008; animation:pop .25s ease-out; }
-.spot .num.done { background:var(--ok); } .spot .num.bad { background:#d92d20; color:#fff; }
+.spot .num.done { background:var(--ok); }
 .spot .arrow { z-index:2; color:var(--amber); font-size:40px; -webkit-text-stroke:1px #111; animation:bob .6s ease-in-out infinite alternate; }
 @keyframes bob { to { translate:0 -10px; } }
 @keyframes pop { from { scale:.3; } 70% { scale:1.25; } }
@@ -127,7 +126,6 @@ dialog footer { display:flex; justify-content:flex-end; gap:10px; padding:12px 2
 #result th,#result td { padding:8px 4px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
 #result tr > :first-child { text-align:left; }
 #result .over-row td { background:#e0312f2e; } .over { padding:2px 7px; border-radius:6px; background:#d92d20; color:#fff; }
-#traps { margin-top:14px; padding:12px 14px; border-radius:10px; background:var(--deep); border-left:4px solid var(--amber); }
 #warn { margin:14px 0; padding:12px 14px; border:2px solid #f0554a; border-radius:10px; background:#e0312f2e; } #warn h3 { margin:0 0 4px; color:var(--bad); font-size:18px; } #warn p { margin:4px 0 0; }
 .card .source { margin-top:14px; font-size:13px; color:var(--muted); }
 
@@ -196,6 +194,7 @@ mark { background:#ffd84d; color:#1a1400; padding:1px 3px; border-radius:3px; -w
   dialog footer { padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
   #doc { height:calc(100dvh - 20px); } #judge { height:min(732px,calc(100dvh - 20px)); }
   #judge footer .primary,#result footer .primary,#lv footer .primary { flex:1; }
+  #result footer { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   #task footer .primary { flex:1; } .task-wrap { grid-template-columns:110px 1fr; gap:14px; }
   #lv .scroll { padding-top:14px; } #lv-body .sub:first-child { display:none; } /* 讓圖和 8 個選項放進同一個畫面 */
 }

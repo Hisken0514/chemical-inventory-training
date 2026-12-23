@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <header>
@@ -60,11 +60,10 @@
     <p id="result-sub" class="sub"></p>
     <div class="wide"><table><thead><tr><th>化學品</th><th>清點</th><th>類別</th><th>現有量</th><th>管制量</th><th>判定</th></tr></thead><tbody id="rows"></tbody></table></div>
     <p class="sub">✓ 答對，✗ 答錯，表格裡都是正確答案。</p>
-    <p id="traps" hidden></p>
     <div id="warn" role="alert" hidden></div>
     <p class="source">依據經濟部「工廠危險物品申報辦法」（113 年 4 月 24 日修正）附表一、附表二和第 11 條，供教學示範使用。</p>
   </div>
-  <footer><button id="readlaw" type="button">看法規</button><button id="restart" type="button"></button><button id="next" type="button" class="primary"></button></footer>
+  <footer><button id="result-menu" type="button">選關卡</button><button id="readlaw" type="button">看法規</button><button id="restart" type="button">再練習一次</button><button id="next" type="button" class="primary">下一關</button></footer>
 </dialog>
 
 
@@ -106,10 +105,10 @@
 </dialog>
 
 <!-- 更新檔案時把 v 加 1，手機才不會拿到舊快取 -->
-<script src="scene.js?v=15"></script>
-<script src="law.js?v=15"></script>
-<script src="game.js?v=15"></script>
-<script src="levels.js?v=15"></script>
-<script src="fullscreen.js?v=15"></script>
+<script src="scene.js?v=16"></script>
+<script src="law.js?v=16"></script>
+<script src="game.js?v=16"></script>
+<script src="levels.js?v=16"></script>
+<script src="fullscreen.js?v=16"></script>
 </body>
 </html>
